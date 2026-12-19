@@ -34,21 +34,31 @@
 - **流畅跟手** — `@Observable` 单向数据流配合分层渲染，120Hz ProMotion 下长列表滚动依然稳定。
 - **安全纯净** — 零第三方依赖；Web Key 与密码保存在系统 Keychain，网络访问仅用原生 `URLSession`。
 
+## 🆕 v0.5.0 更新速览
+
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.6236` → `v0.1.6760`**：
+
+- **隐私与安全**：图片文字脱敏开关、本地 PP-OCR 阅读器管理（`/api/image-reader`）、无法读取时拦截、插件与技能安全检查总开关、隐私插件分组规则状态，以及词表/白名单导出至服务器。
+- **用量与花费上限**：新增年度回顾（`/api/usage/recap`）、API Key 与提供商花费上限卡片（`/api/usage/spendcaps`）、概览「包含本地 Agent 会话」开关（`via=all`）、账本 Fast/Ultrafast 闪电标与上游状态码/推理档/类型明细。
+- **提供商与实际模型检测**：新增订阅账号近 7 天实际应答统计与主动探测（`/api/served/stats`、`/api/served/check`），支持超出并发不排队、图片长边上限、限流休眠上限、禁用原地重试、全局/单源重试规则与流式保活等待。
+- **智能体、会话与网关**：新增「其他电脑上的 Agent」上报设备与 CLI 实时更新状态（`/api/agents/remote`、`/api/agents/cli/running`）、官网与简介展示；会话管理支持分页加载与仅搜用户输入；网关密钥支持隐藏用量行并展示 `LIBRARY` 与 `NO QUEUE` 标记。
+- **诊断、图标与多语言**：新增服务端内存占用与 Go 堆分布诊断（`/api/ram`），补齐 `deeptutor-color` 与 `nextai-translator` 矢量图标，补全德语（`de`）客户端本地化并在服务端语言选择中加入韩语（`ko`）与德语（`de`）。
+
 ## 💎 核心功能
 
 | 模块 | 功能亮点 | 原生实现 |
 | :--- | :--- | :--- |
-| **🤖 Agents** | 集中管理 Claude Code、Codex、Gemini 等智能体；多配置快照（Profiles）；细粒度模型开关与拖拽排序。 | 原生 `NavigationSplitView` 与可定制卡片，切换即时生效。 |
-| **🏢 Providers** | 覆盖 70+ 预设厂商；多账号轮询池与权重分配；连通性诊断测速；支持 Vertex AI 与订阅式交互登录。 | 异步测速状态胶囊、连通性进度指示。 |
-| **🔀 Groups** | 策略组一览与在线编排；支持亲和性匹配、多级回退、规则分类器与模板导入导出。 | 拖拽排序与原生策略微胶囊标识。 |
-| **📊 Usage** | 实时 Token 统计与请求账本；一键签到（WorkBuddy / Trae / Qoder / MiniMax 等）；Tuned for you 上下文建议。 | Apple Charts 矢量趋势图与触觉反馈。 |
-| **💬 Sessions** | 历史交互长文转写（Transcript）；Markdown 原生高亮与复制；跨智能体转写继承（Carry）；回收站与恢复。 | 虚拟化长列表，支持一键保存至服务器。 |
+| **🤖 Agents** | 集中管理 Claude Code、Codex、Gemini 与远程 Agent；CLI 实时更新状态；Profiles 快照；模型开关与拖拽排序。 | 原生 `NavigationSplitView` 与可定制卡片，切换即时生效。 |
+| **🏢 Providers** | 覆盖 70+ 预设厂商；多账号轮询池与权重；实际应答模型探测；不排队、图片长边与重试规则；Vertex AI 与订阅登录。 | 异步测速状态胶囊与应答核验面板。 |
+| **🔀 Groups** | 策略组一览与在线编排；亲和性匹配、正则预览与纠错建议、多级回退、规则分类器与模板导入导出。 | 拖拽排序与原生策略微胶囊标识。 |
+| **📊 Usage** | 实时 Token 账本、年度回顾（Recap）、花费上限卡片、Fast/Ultrafast 闪电标；一键签到；Tuned for you 上下文建议。 | Apple Charts 矢量趋势图与触觉反馈。 |
+| **💬 Sessions** | 历史长文转写；Markdown 原生高亮；跨智能体继承（Carry）；分页管理、仅搜用户输入、回收站与恢复。 | 虚拟化长列表，支持一键保存至服务器。 |
 | **⚡ Routing** | 历史路由链路回溯；2 秒长轮询的实时路由决策流。 | 流光脉冲活动卡片，展示请求在多提供商间的命中与流转。 |
-| **🔑 Gateway** | 网关调用凭据管理；滑动窗口配额（按日 / 周 / 月 / 小时限额 Token 或成本）。 | 原生限额进度条与动态重置倒计时。 |
-| **🛡️ Masking** | 敏感实体脱敏规则库；即时交互预览沙盒与拦截请求审计。 | 实时语法对比与白名单标记。 |
-| **📚 Library** | 技能库（Skills）与 MCP 服务器一站式管理；内置 Skills.sh 与 MCP Registry 市场；内置记忆库。 | 卡片化市场一览，支持一键装配与自动发现。 |
-| **🧩 Plugins** | 社区插件中心、NPM 镜像源切换与参数配置。 | 原生表单与多源检索。 |
-| **⚙️ Settings** | 外观自适应、货币切换、局域网访问、数据备份与 OTLP 遥测配置。 | 系统级分组样式，与 iOS 设置体验一致。 |
+| **🔑 Gateway** | 网关调用凭据管理；滑动窗口配额；支持隐藏用量行及 `LIBRARY` / `NO QUEUE` 权限标记。 | 原生限额进度条与动态重置倒计时。 |
+| **🛡️ Masking** | 敏感实体与图片 OCR 脱敏；交互预览沙盒与拦截审计；词表/白名单导出。 | 实时语法对比与白名单标记。 |
+| **📚 Library** | 技能库与 MCP 管理；重连刷新与 30 天未用检测；安全扫描与副本差异；市场与内置记忆库。 | 卡片化市场一览，支持一键装配与自动发现。 |
+| **🧩 Plugins** | 社区插件中心（含隐私模型插件）、安全扫描、封号风险与闲置提示、NPM 镜像与参数配置。 | 原生表单与多源检索。 |
+| **⚙️ Settings** | 外观自适应、六语服务端语言、隧道/本机密钥、重试规则、内存占用诊断、备份与 OTLP 遥测。 | 系统级分组样式，与 iOS 设置体验一致。 |
 
 ## 🚀 快速开始
 
@@ -65,6 +75,7 @@ magpie web --addr 0.0.0.0:3426 --lan --no-open
 ### 2. 安装 Magpie Remote
 
 - **GitHub Releases（推荐）** — 发布新版本后，GitHub Actions 会构建 `MagpieRemote.ipa`。前往 [最新 Release](../../releases/latest) 下载，用 **TrollStore**、**AltStore** 或 **SideStore** 自签安装。
+- **AltStore / SideStore 源** — 添加源 `https://github.com/zxfccmm4/magpie-remote/releases/latest/download/altstore-source.json`，即可在应用内收到更新提醒并一键更新。
 - **本地编译** — 按下方「从源码构建」使用 Xcode 直接部署到真机或模拟器。
 
 ### 3. 连接你的实例
@@ -113,7 +124,7 @@ CI/CD 配置位于 [`.github/workflows/release.yml`](.github/workflows/release.y
 - **触发** — 每次推送 `main`、推送 `v*` 标签、发布 Release，或手动运行 workflow。
 - **版本** — 推送 `main` 时基于最新 `v*` 标签自动递增补丁号；标签推送或手动运行可指定精确版本。
 - **构建** — 在 `macos-26` 运行器上使用 Xcode 26 完成未签名 Archive，导出 `MagpieRemote.ipa` 并生成 SHA256 校验和。
-- **发布** — 每次成功运行都会创建或更新 GitHub Release，附上按提交生成的更新说明、`MagpieRemote.ipa` 与 SHA256 校验和。
+- **发布** — 每次成功运行都会创建或更新 GitHub Release，附上按提交生成的更新说明、`MagpieRemote.ipa`、SHA256 校验和与 `altstore-source.json`（AltStore / SideStore 源，保留最近 10 个版本）。
 
 ## 🤝 参与开发
 

@@ -27,6 +27,8 @@ struct FieldDTO: Codable, Sendable, Identifiable, Hashable {
     var unserved: [UnservedGroupDTO]?
     /// Agent 插件声明的字段配置元数据（toggle / choice / text）。
     var setting: FieldSettingDTO?
+    /// 字段说明文字（如 Claude Code / Codex / Kimi Code 状态栏说明）。
+    var note: String?
 
     var id: String { key }
 

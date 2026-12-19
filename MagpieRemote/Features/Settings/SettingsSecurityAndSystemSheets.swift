@@ -104,6 +104,34 @@ struct SettingsSecuritySheet: View {
                         if let certErr = hs.certError, !certErr.isEmpty {
                             Text(certErr).font(.caption2).foregroundStyle(MagpieTheme.red)
                         }
+                        if let saved = hs.saved, !saved.isEmpty {
+                            Text(String(localized: "已保存 CA 证书：\(saved)"))
+                                .font(.caption2)
+                                .foregroundStyle(MagpieTheme.green)
+                        }
+                        Button {
+                            guard let client = app.client else { return }
+                            Task {
+                                if let updated = await viewModel.exportHTTPSCA(client: client) {
+                                    httpsState = updated
+                                }
+                            }
+                        } label: {
+                            Label(String(localized: "导出根证书 (magpie-ca.crt) 到服务器"), systemImage: "doc.badge.arrow.up")
+                        }
+                        .disabled(viewModel.isSaving)
+
+                        Button {
+                            guard let client = app.client else { return }
+                            Task {
+                                if let updated = await viewModel.trustHTTPS(client: client, on: true) {
+                                    httpsState = updated
+                                }
+                            }
+                        } label: {
+                            Label(String(localized: "在宿主机系统信任此根证书"), systemImage: "checkmark.shield")
+                        }
+                        .disabled(viewModel.isSaving)
                     }
                 } header: {
                     Text("HTTPS")
@@ -395,6 +423,26 @@ struct SettingsPrivacyModelSheet: View {
                         }
                     }
 
+                    if let devices = st.devices, !devices.isEmpty {
+                        Section {
+                            Picker(String(localized: "计算设备 (GPU / CPU)"), selection: Binding(
+                                get: { st.runOn ?? "" },
+                                set: { dev in run(action: "device", device: dev) }
+                            )) {
+                                Text(String(localized: "自动选择")).tag("")
+                                Text("CPU").tag("cpu")
+                                ForEach(devices) { dev in
+                                    Text(dev.displayName).tag(dev.id)
+                                }
+                            }
+                            .disabled(viewModel.isSaving)
+                        } header: {
+                            Text(String(localized: "隐私过滤运行设备"))
+                        } footer: {
+                            Text(String(localized: "如本地模型占用显示 GPU 导致卡顿，可切换至 CPU 或指定独立显卡。"))
+                        }
+                    }
+
                     Section {
                         HStack {
                             TextField(
@@ -452,10 +500,16 @@ struct SettingsPrivacyModelSheet: View {
         }
     }
 
-    private func run(action: String, model: String = "", score: Double = 0) {
+    private func run(action: String, model: String = "", score: Double = 0, device: String = "") {
         guard let client = app.client else { return }
         Task {
-            if let updated = await viewModel.postPrivacyModel(client: client, action: action, model: model, score: score) {
+            if let updated = await viewModel.postPrivacyModel(
+                client: client,
+                action: action,
+                model: model,
+                score: score,
+                device: device
+            ) {
                 state = updated
             }
         }
@@ -480,6 +534,7 @@ struct SettingsBackupImportSheet: View {
     @State private var includeSignIns = true
     @State private var includeAgentFiles = false
     @State private var resultMessage: String?
+    @State private var importWarning: String?
 
     var body: some View {
         NavigationStack {
@@ -512,7 +567,21 @@ struct SettingsBackupImportSheet: View {
 
                 if let resultMessage {
                     Section {
-                        Text(resultMessage).font(.caption).foregroundStyle(MagpieTheme.green)
+                        Text(resultMessage)
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.green)
+                    }
+                }
+                if let importWarning {
+                    Section {
+                        Label {
+                            Text(importWarning)
+                                .font(.caption)
+                                .foregroundStyle(MagpieTheme.amber)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(MagpieTheme.amber)
+                        }
                     }
                 }
                 if let err = viewModel.errorMessage {
@@ -543,8 +612,10 @@ struct SettingsBackupImportSheet: View {
     private func runImport() {
         guard let client = app.client else { return }
         let cleaned = base64Data.components(separatedBy: .whitespacesAndNewlines).joined()
+        resultMessage = nil
+        importWarning = nil
         Task {
-            let ok = await viewModel.importBackup(
+            if let result = await viewModel.importBackup(
                 client: client,
                 base64Data: cleaned,
                 passphrase: passphrase,
@@ -556,9 +627,27 @@ struct SettingsBackupImportSheet: View {
                 usage: includeUsage,
                 signIns: includeSignIns,
                 agentFiles: includeAgentFiles
-            )
-            if ok {
-                resultMessage = String(localized: "备份已成功导入至服务端。")
+            ) {
+                var parts: [String] = [String(localized: "备份已成功导入至服务端。")]
+                if let si = result.signIns {
+                    let brought = (si.added ?? 0) + (si.updated ?? 0)
+                    if brought > 0 {
+                        parts.append(String(localized: "导入登录态 \(brought) 项（新增 \(si.added ?? 0) / 更新 \(si.updated ?? 0)）"))
+                    }
+                }
+                resultMessage = parts.joined(separator: "\n")
+
+                var warnings: [String] = []
+                if result.signInsLocked == true {
+                    warnings.append(String(localized: "备份中的订阅登录态已加密锁定，当前无法解密导入。"))
+                }
+                if let stay = result.signIns?.stay, !stay.isEmpty {
+                    let names = stay.joined(separator: "、")
+                    warnings.append(String(localized: "未包含在备份中的单机登录：\(names)。请在本机「模型 › 添加」重新登录，或在旧电脑导出时勾选「迁移单机订阅登录」。"))
+                }
+                if !warnings.isEmpty {
+                    importWarning = warnings.joined(separator: "\n")
+                }
                 await app.refresh()
             }
         }

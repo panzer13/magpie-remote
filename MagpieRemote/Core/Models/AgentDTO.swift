@@ -32,6 +32,14 @@ struct AgentDTO: Codable, Sendable, Identifiable, Hashable {
     var joined: Bool?
     /// Codex 的 ChatGPT 额度用尽、暂时以 magpie 为提供方。
     var appOut: JSONValue?
+    /// Codex 保持在自身 ChatGPT 登录上但当前配额已耗尽（`agentJSON.usedUp`）。
+    var usedUp: JSONValue?
+    /// Agent 在应用内选择 magpie 配置文件的位置与 key（`agentJSON.chosenIn`）。
+    var chosenIn: ChosenInDTO?
+    /// Agent 官网（含来源参数）与多语言简介（`agent.About`）。
+    var website: String?
+    var description: String?
+    var descriptions: [String: String]?
     /// 接入模式描述（如 `"failover"` 等）。
     var through: String?
     /// Agent 原生遥测配置状态（如写入配置文件的 `DISABLE_TELEMETRY` 等键值）。
@@ -42,6 +50,19 @@ struct AgentDTO: Codable, Sendable, Identifiable, Hashable {
     var staleCopies: [StaleCopyDTO]?
     /// 当前列出/展示的模型数量统计及菜单上限。
     var models: AgentModelCountDTO?
+    /// 不显示自定义别名（直接以模型 ID 展示）。
+    var noNames: Bool?
+    /// 桌面端应用是否需要重启（如 Codex / Claude Desktop）。
+    var appRestart: JSONValue?
+    /// 双胞胎/共生 Agent 标记（例如共享配置文件的桌面与 CLI 变体）。
+    var twinCode: Bool?
+    var appBack: Bool?
+    var appSnag: Bool?
+    /// 与此 Agent 同步联动的其他 Agent 名称。
+    var along: [String]?
+    /// Paseo 等代理将模型菜单放在另一 Agent 中（如 `"claude"`）以及该 Agent 是否关闭。
+    var menuIn: String?
+    var menuOff: Bool?
 
     struct DriftDTO: Codable, Sendable, Hashable {
         var field: String?
@@ -64,6 +85,44 @@ struct AgentDTO: Codable, Sendable, Identifiable, Hashable {
     struct StaleCopyDTO: Codable, Sendable, Hashable {
         var kind: String?
         var since: String?
+    }
+
+    struct ChosenInDTO: Codable, Sendable, Hashable {
+        var whereText: String?
+        var path: String?
+        var key: String?
+
+        enum CodingKeys: String, CodingKey {
+            case whereText = "where"
+            case path, key
+        }
+    }
+
+    /// 根据当前界面语言选择最匹配的简介文案。
+    var localizedDescription: String? {
+        if let descriptions, !descriptions.isEmpty {
+            let lang = Locale.preferredLanguages.first?.lowercased() ?? "en"
+            if lang.hasPrefix("zh-hant") || lang.hasPrefix("zh-tw") || lang.hasPrefix("zh-hk"),
+               let v = descriptions["zh-TW"] ?? descriptions["zh-Hant"], !v.isEmpty {
+                return v
+            }
+            if lang.hasPrefix("zh"), let v = descriptions["zh"], !v.isEmpty {
+                return v
+            }
+            if lang.hasPrefix("ja"), let v = descriptions["ja"], !v.isEmpty {
+                return v
+            }
+            if lang.hasPrefix("ko"), let v = descriptions["ko"], !v.isEmpty {
+                return v
+            }
+            if lang.hasPrefix("de"), let v = descriptions["de"], !v.isEmpty {
+                return v
+            }
+            if let v = descriptions["en"], !v.isEmpty {
+                return v
+            }
+        }
+        return (description?.isEmpty == false) ? description : nil
     }
 }
 

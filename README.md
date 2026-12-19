@@ -34,21 +34,31 @@
 - **Smooth and responsive** — `@Observable` unidirectional data flow with layered rendering; long lists stay stable at 120Hz ProMotion.
 - **Secure and clean** — zero third-party dependencies; Web Keys and passwords live in the system Keychain, and networking uses native `URLSession`.
 
+## 🆕 What's New in v0.5.0
+
+Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.6760`** (from `v0.1.6236`):
+
+- **Privacy & Security** — Image text redaction toggles, local PP-OCR reader management (`/api/image-reader`), strict image blocking, global plugin/skill security check toggle, privacy plugin rule groups, and server-side word/allowlist export.
+- **Usage & Spend Caps** — Year in Review recap sheet (`/api/usage/recap`), API key & provider spend cap cards (`/api/usage/spendcaps`), "include local agent sessions" toggle (`via=all`), Fast/Ultrafast lightning bolts on ledger rows, and upstream status/effort/type details.
+- **Providers & Served Verification** — 7-day served-model stats and active probes (`/api/served/stats`, `/api/served/check`), no-queue overflow, image long-edge cap, rate-limit rest cap, retry rules (`retryCount` / `retryCodes` / `passCodes` / `keepHeldAfter`), and Claude Code download controls.
+- **Agents, Sessions & Gateway** — Remote Agents & live CLI update status (`/api/agents/remote`, `/api/agents/cli/running`), agent website & localized description, paginated session management (500/page) with user-input-only search, gateway key usage visibility toggle, and `LIBRARY` / `NO QUEUE` badges.
+- **Diagnostics, Icons & Localization** — Server RAM & Go heap breakdown (`/api/ram`), new `deeptutor-color` and `nextai-translator` vector icons, full German (`de`) app localization, and Korean (`ko`) / German (`de`) server language options.
+
 ## 💎 Core Features
 
 | Module | Highlights | Native implementation |
 | :--- | :--- | :--- |
-| **🤖 Agents** | Manage Claude Code, Codex, Gemini, and other agents; multiple configuration snapshots (Profiles); fine-grained model toggles and drag-to-reorder. | Native `NavigationSplitView` and customizable cards; changes apply instantly. |
-| **🏢 Providers** | 70+ preset vendors; multi-account rotation pools and weights; connectivity diagnostics; Vertex AI and subscription-style interactive sign-in. | Async test-status capsules and connectivity progress indicators. |
-| **🔀 Groups** | Strategy groups at a glance with online editing; affinity matching, multi-level fallback, rule classifiers, and template import/export. | Drag-to-reorder and native strategy micro-capsules. |
-| **📊 Usage** | Real-time token statistics and request ledger; one-tap check-ins (WorkBuddy / Trae / Qoder / MiniMax, etc.); Tuned-for-you context suggestions. | Apple Charts vector trends and haptic feedback. |
-| **💬 Sessions** | Transcripts of historical interactions; native Markdown highlighting and copy; cross-agent transcript carry; trash and restore. | Virtualized long lists with one-tap save to the server. |
+| **🤖 Agents** | Manage Claude Code, Codex, Gemini, remote agents, and live CLI updates; multiple Profiles; model toggles and drag-to-reorder. | Native `NavigationSplitView` and customizable cards; changes apply instantly. |
+| **🏢 Providers** | 70+ preset vendors; multi-account rotation pools and weights; served-model probes; retry/no-queue/image caps; Vertex AI and interactive sign-in. | Async test-status capsules and served-model verification sheets. |
+| **🔀 Groups** | Strategy groups at a glance with online editing; affinity matching, regex pattern checks, multi-level fallback, rule classifiers, and templates. | Drag-to-reorder and native strategy micro-capsules. |
+| **📊 Usage** | Real-time token stats, Year in Review recap, spend cap cards, and request ledger with Fast/Ultrafast indicators; one-tap check-ins; context tuning. | Apple Charts vector trends and haptic feedback. |
+| **💬 Sessions** | Transcripts of historical interactions; native Markdown highlighting; cross-agent carry; paginated management, user-only search, trash and restore. | Virtualized long lists with one-tap save to the server. |
 | **⚡ Routing** | Historical routing trace-back; real-time routing decision stream over long polling. | Animated active cards showing how requests hit and flow across providers. |
-| **🔑 Gateway** | Gateway credential management; sliding-window quotas (daily / weekly / monthly / hourly token or cost limits). | Native quota progress bars and live reset countdowns. |
-| **🛡️ Masking** | Sensitive-entity redaction rule library; interactive preview sandbox and intercepted-request audit. | Live syntax diff and whitelist markers. |
-| **📚 Library** | One-stop Skills and MCP server management; built-in Skills.sh and MCP Registry marketplaces; built-in memory store. | Card-based marketplace with one-tap installation and auto-discovery. |
-| **🧩 Plugins** | Community plugin center, NPM mirror switching, and option configuration. | Native forms and multi-source search. |
-| **⚙️ Settings** | Adaptive appearance, currency switching, LAN access, data backup, and OTLP telemetry configuration. | System-level grouped style that matches iOS Settings. |
+| **🔑 Gateway** | Gateway credential management; sliding-window quotas; optional usage-line hiding; `LIBRARY` and `NO QUEUE` permissions. | Native quota progress bars and live reset countdowns. |
+| **🛡️ Masking** | Sensitive-entity & image OCR redaction; interactive preview sandbox; intercepted-request audit; word/allowlist export. | Live syntax diff and whitelist markers. |
+| **📚 Library** | One-stop Skills and MCP server management; reconnect & 30-day unused cleanup; safety scans; skill diffs; built-in marketplaces and memory store. | Card-based marketplace with one-tap installation and auto-discovery. |
+| **🧩 Plugins** | Community plugin center (incl. privacy model plugins), security scans, ban-risk & idle notices, NPM mirror switching, and option configuration. | Native forms and multi-source search. |
+| **⚙️ Settings** | Adaptive appearance, 6 languages (`zh-Hans` / `zh-Hant` / `en` / `ja` / `ko` / `de`), tunnels/localKey, retry rules, RAM diagnostics, backup, and OTLP. | System-level grouped style that matches iOS Settings. |
 
 ## 🚀 Quick Start
 
@@ -65,6 +75,7 @@ magpie web --addr 0.0.0.0:3426 --lan --no-open
 ### 2. Install Magpie Remote
 
 - **GitHub Releases (recommended)** — After a new version is published, GitHub Actions builds `MagpieRemote.ipa`. Download it from the [latest Release](../../releases/latest) and sideload it with **TrollStore**, **AltStore**, or **SideStore**.
+- **AltStore / SideStore source** — Add `https://github.com/zxfccmm4/magpie-remote/releases/latest/download/altstore-source.json` as a source to get update notifications and one-tap updates.
 - **Build locally** — Follow "Build from source" below to deploy to a device or simulator with Xcode.
 
 ### 3. Connect your instance
@@ -113,7 +124,7 @@ CI/CD is defined in [`.github/workflows/release.yml`](.github/workflows/release.
 - **Triggers** — every push to `main`, push a `v*` tag, publish a Release, or run the workflow manually.
 - **Version** — main pushes automatically bump the patch version from the latest `v*` tag; tag pushes and manual runs can set an exact version.
 - **Build** — On a `macos-26` runner, Xcode 26 creates an unsigned archive, exports `MagpieRemote.ipa`, and generates a SHA256 checksum.
-- **Release** — every successful run creates or updates a GitHub Release with commit-based release notes plus `MagpieRemote.ipa` and its SHA256 checksum.
+- **Release** — every successful run creates or updates a GitHub Release with commit-based release notes, `MagpieRemote.ipa`, its SHA256 checksum, and `altstore-source.json` (AltStore / SideStore source keeping the latest 10 versions).
 
 ## 🤝 Contributing
 

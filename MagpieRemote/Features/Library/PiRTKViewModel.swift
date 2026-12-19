@@ -231,6 +231,121 @@ struct LibraryBrowserStateDTO: Codable, Sendable, Hashable {
     var revealError: String?
 }
 
+// MARK: - context-mode（`/api/library/ctxmode`）
+struct CtxModeViewDTO: Codable, Sendable, Hashable {
+    var node: String?
+    var nodeMin: String
+    var nodeOK: Bool
+    var url: String
+    var agents: [CtxModeAgentDTO]
+    var restart: [String]?
+    var backup: String?
+    var latest: String?
+    var stats: CtxModeStatsDTO?
+    var statsErr: String?
+
+    enum CodingKeys: String, CodingKey {
+        case node, nodeMin, nodeOK, url, agents, restart, backup, latest, stats, statsErr
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.node = try? c.decodeIfPresent(String.self, forKey: .node)
+        self.nodeMin = (try? c.decodeIfPresent(String.self, forKey: .nodeMin)) ?? "24.15.0"
+        self.nodeOK = (try? c.decodeIfPresent(Bool.self, forKey: .nodeOK)) ?? false
+        self.url = (try? c.decodeIfPresent(String.self, forKey: .url)) ?? ""
+        self.agents = (try? c.decodeIfPresent([CtxModeAgentDTO].self, forKey: .agents)) ?? []
+        self.restart = try? c.decodeIfPresent([String].self, forKey: .restart)
+        self.backup = try? c.decodeIfPresent(String.self, forKey: .backup)
+        self.latest = try? c.decodeIfPresent(String.self, forKey: .latest)
+        self.stats = try? c.decodeIfPresent(CtxModeStatsDTO.self, forKey: .stats)
+        self.statsErr = try? c.decodeIfPresent(String.self, forKey: .statsErr)
+    }
+}
+
+struct CtxModeAgentDTO: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var icon: String?
+    var on: Bool
+    var err: String?
+}
+
+struct CtxModeStatsDTO: Codable, Sendable, Hashable {
+    var calls: Int64
+    var produced: Int64
+    var returned: Int64
+    var saved: Int64
+    var projects: Int
+    var last: Int64?
+    var days: [CtxModeDayDTO]?
+    var agents: [String: CtxModeUseDTO]?
+
+    /// context-mode token 估算：bytes / 4（STATS_BYTES_PER_TOKEN）
+    var savedTokensEstimate: Int64 { saved / 4 }
+    var savedRatio: Double {
+        guard produced > 0 else { return 0 }
+        return min(max(Double(saved) / Double(produced), 0), 1)
+    }
+}
+
+struct CtxModeDayDTO: Codable, Sendable, Identifiable, Hashable {
+    var date: String
+    var calls: Int64
+    var produced: Int64
+    var saved: Int64
+
+    var id: String { date }
+}
+
+struct CtxModeUseDTO: Codable, Sendable, Hashable {
+    var calls: Int64
+    var saved: Int64
+    var last: Int64?
+}
+
+// MARK: - omp 插件（`/api/library/omp`）
+struct OmpPluginsViewDTO: Codable, Sendable, Hashable {
+    var omps: [OmpHereDTO]
+
+    enum CodingKeys: String, CodingKey { case omps }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.omps = (try? c.decodeIfPresent([OmpHereDTO].self, forKey: .omps)) ?? []
+    }
+}
+
+struct OmpHereDTO: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var dir: String
+    var cli: Bool?
+    var err: String?
+    var plugins: [OmpPluginDTO]
+
+    enum CodingKeys: String, CodingKey { case id, name, dir, cli, err, plugins }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? ""
+        self.name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? ""
+        self.dir = (try? c.decodeIfPresent(String.self, forKey: .dir)) ?? ""
+        self.cli = try? c.decodeIfPresent(Bool.self, forKey: .cli)
+        self.err = try? c.decodeIfPresent(String.self, forKey: .err)
+        self.plugins = (try? c.decodeIfPresent([OmpPluginDTO].self, forKey: .plugins)) ?? []
+    }
+}
+
+struct OmpPluginDTO: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var version: String?
+    var about: String?
+    var marketplace: Bool?
+    var linked: Bool?
+    var on: Bool
+}
+
 // MARK: - ViewModel
 @Observable
 @MainActor
@@ -238,6 +353,8 @@ final class PiRTKViewModel {
     var piView: PiViewDTO?
     var rtk: RTKViewDTO?
     var bili: BiliViewDTO?
+    var ctxMode: CtxModeViewDTO?
+    var ompView: OmpPluginsViewDTO?
     var browserState: LibraryBrowserStateDTO?
     var isLoading = false
     var isWorking = false
@@ -450,6 +567,112 @@ final class PiRTKViewModel {
                 bili = updated
             }
             MagpieHaptics.success()
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    // MARK: context-mode
+    func loadCtxMode(client: MagpieAPIClient) async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            ctxMode = try await client.send(.get("/api/library/ctxmode"), as: CtxModeViewDTO.self)
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func setCtxMode(client: MagpieAPIClient, agent: String, on: Bool) async {
+        isWorking = true
+        errorMessage = nil
+        defer { isWorking = false }
+        do {
+            struct Body: Encodable {
+                let agent: String
+                let on: Bool
+            }
+            ctxMode = try await client.send(
+                try Endpoint.post("/api/library/ctxmode", body: Body(agent: agent, on: on)),
+                as: CtxModeViewDTO.self,
+                timeout: 120
+            )
+            MagpieHaptics.light()
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    // MARK: omp Plugins
+    func loadOmp(client: MagpieAPIClient) async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            ompView = try await client.send(.get("/api/library/omp"), as: OmpPluginsViewDTO.self)
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func setOmpPlugin(client: MagpieAPIClient, omp: String, id: String, on: Bool) async {
+        isWorking = true
+        errorMessage = nil
+        defer { isWorking = false }
+        do {
+            struct Body: Encodable {
+                let omp: String
+                let id: String
+                let on: Bool
+            }
+            ompView = try await client.send(
+                try Endpoint.post("/api/library/omp", body: Body(omp: omp, id: id, on: on)),
+                as: OmpPluginsViewDTO.self
+            )
+            MagpieHaptics.light()
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func installOmpPlugin(client: MagpieAPIClient, omp: String, source: String) async -> Bool {
+        isWorking = true
+        errorMessage = nil
+        defer { isWorking = false }
+        do {
+            struct Body: Encodable {
+                let omp: String
+                let source: String
+            }
+            ompView = try await client.send(
+                try Endpoint.post("/api/library/omp/install", body: Body(omp: omp, source: source)),
+                as: OmpPluginsViewDTO.self,
+                timeout: 180
+            )
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    func removeOmpPlugin(client: MagpieAPIClient, omp: String, id: String) async {
+        isWorking = true
+        errorMessage = nil
+        defer { isWorking = false }
+        do {
+            struct Body: Encodable {
+                let omp: String
+                let id: String
+            }
+            ompView = try await client.send(
+                try Endpoint.post("/api/library/omp/remove", body: Body(omp: omp, id: id)),
+                as: OmpPluginsViewDTO.self,
+                timeout: 120
+            )
+            MagpieHaptics.light()
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }

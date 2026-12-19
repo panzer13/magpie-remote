@@ -360,6 +360,7 @@ struct LibraryCommandDTO: Codable, Sendable, Identifiable, Hashable {
     var agents: [String]
     var files: [String: String]?
     var problems: [String: String]?
+    var scan: SkillScanReportDTO?
 
     var id: String { name }
     var slashName: String { name.hasPrefix("/") ? name : "/\(name)" }
@@ -370,7 +371,8 @@ struct LibraryCommandDTO: Codable, Sendable, Identifiable, Hashable {
         prompt: String,
         agents: [String] = [],
         files: [String: String]? = nil,
-        problems: [String: String]? = nil
+        problems: [String: String]? = nil,
+        scan: SkillScanReportDTO? = nil
     ) {
         self.name = name
         self.description = description
@@ -378,10 +380,11 @@ struct LibraryCommandDTO: Codable, Sendable, Identifiable, Hashable {
         self.agents = agents
         self.files = files
         self.problems = problems
+        self.scan = scan
     }
 
     enum CodingKeys: String, CodingKey {
-        case name, description, prompt, agents, files, problems
+        case name, description, prompt, agents, files, problems, scan
     }
 
     init(from decoder: Decoder) throws {
@@ -392,6 +395,7 @@ struct LibraryCommandDTO: Codable, Sendable, Identifiable, Hashable {
         self.agents = (try? c.decode([String].self, forKey: .agents)) ?? []
         self.files = try? c.decodeIfPresent([String: String].self, forKey: .files)
         self.problems = try? c.decodeIfPresent([String: String].self, forKey: .problems)
+        self.scan = try? c.decodeIfPresent(SkillScanReportDTO.self, forKey: .scan)
     }
 }
 
@@ -456,6 +460,7 @@ struct LibrarySubagentDTO: Codable, Sendable, Identifiable, Hashable {
     var fileError: String?
     var files: [String: String]?
     var problems: [String: String]?
+    var scan: SkillScanReportDTO?
 
     var id: String { name }
 
@@ -489,7 +494,7 @@ struct LibrarySubagentDTO: Codable, Sendable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case name, bundle, description, prompt, model, effort, skills, mcp, agents
-        case front, shape, frontLeft, file, path, fileError, files, problems
+        case front, shape, frontLeft, file, path, fileError, files, problems, scan
     }
 
     init(from decoder: Decoder) throws {
@@ -511,6 +516,7 @@ struct LibrarySubagentDTO: Codable, Sendable, Identifiable, Hashable {
         self.fileError = try? c.decodeIfPresent(String.self, forKey: .fileError)
         self.files = try? c.decodeIfPresent([String: String].self, forKey: .files)
         self.problems = try? c.decodeIfPresent([String: String].self, forKey: .problems)
+        self.scan = try? c.decodeIfPresent(SkillScanReportDTO.self, forKey: .scan)
     }
 }
 

@@ -403,6 +403,9 @@ struct ModelPriceSheet: View {
     @State private var cacheWriteDraft = ""
     @State private var cacheWrite1hDraft = ""
     @State private var currentData: ModelPriceResponseDTO?
+    @State private var knownModels: [ModelPriceLikeDTO] = []
+    @State private var showingLikePicker = false
+    @State private var likeSearch = ""
     @State private var isLoading = false
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -410,6 +413,66 @@ struct ModelPriceSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let like = currentData?.like {
+                    Section {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(String(localized: "按 \(like.model) 的价格计算"))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(MagpieTheme.textPrimary)
+                                if let lp = like.price {
+                                    Text("\(formatPrice(lp.input)) / \(formatPrice(lp.output)) · USD / 1M")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(MagpieTheme.textSecondary)
+                                }
+                            }
+                            Spacer()
+                            Button(String(localized: "更改…")) {
+                                openLikePicker()
+                            }
+                            .font(.caption.weight(.semibold))
+                        }
+                    } header: {
+                        Text(String(localized: "价格映射"))
+                    }
+                } else if currentData?.price == nil, currentData?.maker == nil {
+                    Section {
+                        if let likely = currentData?.likely {
+                            Button {
+                                applyLike(likely.model)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(String(localized: "使用 \(likely.model) 的价格"))
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(MagpieTheme.accent)
+                                        if let lp = likely.price {
+                                            Text("\(formatPrice(lp.input)) / \(formatPrice(lp.output)) · USD / 1M")
+                                                .font(.caption2.monospacedDigit())
+                                                .foregroundStyle(MagpieTheme.textSecondary)
+                                        }
+                                    }
+                                    Spacer()
+                                    Image(systemName: "wand.and.stars")
+                                        .foregroundStyle(MagpieTheme.accent)
+                                }
+                            }
+                            .disabled(isSaving)
+                        }
+
+                        Button {
+                            openLikePicker()
+                        } label: {
+                            Label(String(localized: "选择其他已知模型作为参考价…"), systemImage: "magnifyingglass")
+                        }
+                        .disabled(isSaving)
+                    } header: {
+                        Text(String(localized: "快速按已知模型计价"))
+                    } footer: {
+                        Text(String(localized: "适用于中转站改名后无法匹配官方价格的模型；仅借用参考价，不影响上下文与推理档设置。"))
+                    }
+                }
+
                 if let maker = currentData?.maker {
                     Section {
                         LabeledContent(String(localized: "输入")) { Text(formatPrice(maker.input)) }
@@ -433,12 +496,12 @@ struct ModelPriceSheet: View {
                     Text(String(localized: "单位为美元 / 百万 Token（USD / 1M tokens），应用于任何未单独定价的提供商与会话成本统计。"))
                 }
 
-                if currentData?.price != nil {
+                if currentData?.price != nil || currentData?.like != nil {
                     Section {
                         Button(role: .destructive) {
                             save(clear: true)
                         } label: {
-                            Text(String(localized: "清除自定义单价，恢复默认"))
+                            Text(String(localized: "恢复默认定价"))
                         }
                         .disabled(isSaving)
                     }
@@ -475,7 +538,41 @@ struct ModelPriceSheet: View {
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
                 }
             }
+            .sheet(isPresented: $showingLikePicker) {
+                ModelPriceLikePickerSheet(
+                    models: knownModels,
+                    onPick: { chosen in
+                        showingLikePicker = false
+                        applyLike(chosen)
+                    }
+                )
+            }
             .task { await load() }
+        }
+    }
+
+    private func openLikePicker() {
+        guard let client = app.client else { return }
+        showingLikePicker = true
+        if knownModels.isEmpty {
+            Task {
+                knownModels = await viewModel.fetchModelPriceKnownModels(client: client)
+            }
+        }
+    }
+
+    private func applyLike(_ targetModel: String) {
+        guard let client = app.client else { return }
+        isSaving = true
+        errorMessage = nil
+        Task {
+            let res = await viewModel.saveModelPriceLike(client: client, model: modelID, like: targetModel)
+            isSaving = false
+            if res != nil {
+                dismiss()
+            } else {
+                errorMessage = viewModel.errorMessage ?? String(localized: "设置参考价失败")
+            }
         }
     }
 
@@ -541,6 +638,71 @@ struct ModelPriceSheet: View {
                 dismiss()
             } else {
                 errorMessage = viewModel.errorMessage ?? String(localized: "保存定价失败")
+            }
+        }
+    }
+}
+
+/// 可搜索的官方已知定价模型选择器（`GET /api/model-price/models`，08feab11）。
+struct ModelPriceLikePickerSheet: View {
+    let models: [ModelPriceLikeDTO]
+    let onPick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var searchText = ""
+
+    private var filtered: [ModelPriceLikeDTO] {
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return Array(models.prefix(120)) }
+        return models.filter {
+            $0.model.localizedCaseInsensitiveContains(q)
+                || ($0.name?.localizedCaseInsensitiveContains(q) ?? false)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if models.isEmpty {
+                    ProgressView(String(localized: "加载已知模型列表…"))
+                        .frame(maxWidth: .infinity)
+                } else if filtered.isEmpty {
+                    Text(String(localized: "未找到匹配的参考模型"))
+                        .font(.subheadline)
+                        .foregroundStyle(MagpieTheme.textMuted)
+                } else {
+                    ForEach(filtered) { item in
+                        Button {
+                            onPick(item.model)
+                        } label: {
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.model)
+                                        .font(.system(size: 13, weight: .medium, design: .monospaced))
+                                        .foregroundStyle(MagpieTheme.textPrimary)
+                                    if let name = item.name, !name.isEmpty, name != item.model {
+                                        Text(name)
+                                            .font(.caption2)
+                                            .foregroundStyle(MagpieTheme.textMuted)
+                                    }
+                                }
+                                Spacer()
+                                if let p = item.price {
+                                    Text(String(format: "$%.4g / $%.4g", p.input, p.output))
+                                        .font(.system(size: 11, design: .monospaced))
+                                        .foregroundStyle(MagpieTheme.green)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .searchable(text: $searchText, prompt: String(localized: "搜索模型 ID 或名称…"))
+            .navigationTitle(String(localized: "按已知模型计价"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "取消")) { dismiss() }
+                }
             }
         }
     }

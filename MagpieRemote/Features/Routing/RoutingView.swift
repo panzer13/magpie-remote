@@ -764,6 +764,11 @@ struct RoutingRouteDetailSheet: View {
                     // 缓存与 Token 统计
                     tokenUsageSection
 
+                    // 请求上下文分布（含「上游添加」独立分区）
+                    if let parts = route.prompt?.parts?.filter({ $0.tokens > 0 }), !parts.isEmpty {
+                        promptBreakdownSection(parts, total: route.prompt?.tokens)
+                    }
+
                     // 元数据与调用上下文
                     metaInfoSection
 
@@ -788,6 +793,64 @@ struct RoutingRouteDetailSheet: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func promptBreakdownSection(_ parts: [GatewayPromptPartDTO], total: Int?) -> some View {
+        let sum = max(total ?? parts.reduce(0) { $0 + $1.tokens }, 1)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(String(localized: "请求上下文构成"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MagpieTheme.textPrimary)
+                Spacer()
+                Text(UsageDTO.formatTokens(sum))
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(MagpieTheme.textSecondary)
+            }
+
+            GeometryReader { geo in
+                HStack(spacing: 1.5) {
+                    ForEach(parts) { part in
+                        let w = max(3, geo.size.width * CGFloat(part.tokens) / CGFloat(sum))
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(promptPartColor(part.kind))
+                            .frame(width: w)
+                    }
+                }
+            }
+            .frame(height: 8)
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
+                ForEach(parts) { part in
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(promptPartColor(part.kind))
+                            .frame(width: 7, height: 7)
+                        Text(part.localizedTitle)
+                            .font(.caption2)
+                            .foregroundStyle(part.isUpstream ? MagpieTheme.textMuted : MagpieTheme.textSecondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 2)
+                        Text(UsageDTO.formatTokens(part.tokens))
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    }
+                }
+            }
+        }
+        .magpieCard()
+    }
+
+    private func promptPartColor(_ kind: String) -> Color {
+        switch kind {
+        case "system": return MagpieTheme.accent
+        case "tools": return MagpieTheme.purple
+        case "skills": return MagpieTheme.cyan
+        case "history", "conversation": return MagpieTheme.green
+        case "upstream": return MagpieTheme.textMuted.opacity(0.65)
+        default: return MagpieTheme.amber
         }
     }
 
@@ -1105,6 +1168,25 @@ struct RoutingRouteDetailSheet: View {
                                 Text(why)
                                     .font(.caption2)
                                     .foregroundStyle(MagpieTheme.textMuted)
+                            }
+
+                            if let restReason = cand.restReason {
+                                HStack(spacing: 6) {
+                                    MagpieStatusChip(text: restReason, color: MagpieTheme.amber, icon: "pause.circle")
+                                    if let restKey = cand.restKey, let client = app.client {
+                                        Button {
+                                            Task {
+                                                _ = await helperVM.unrest(client: client, key: restKey)
+                                            }
+                                        } label: {
+                                            Text(String(localized: "立即重试"))
+                                                .font(.caption2.weight(.semibold))
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.mini)
+                                    }
+                                }
+                                .padding(.top, 2)
                             }
                         }
 

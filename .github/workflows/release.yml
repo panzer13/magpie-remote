@@ -138,6 +138,25 @@ jobs:
           } > release-notes.md
           cat release-notes.md
 
+      - name: Generate AltStore Source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Carry over version history from the currently published source (if any).
+          gh release download --repo "${{ github.repository }}" \
+            --pattern altstore-source.json --output previous-source.json 2>/dev/null \
+            || echo "No previously published AltStore source"
+          python3 .github/scripts/generate_altstore_source.py \
+            --repo "${{ github.repository }}" \
+            --version "${{ steps.version.outputs.value }}" \
+            --build "${{ github.run_number }}" \
+            --ipa MagpieRemote.ipa \
+            --notes release-notes.md \
+            --previous previous-source.json \
+            --output altstore-source.json
+          python3 -m json.tool altstore-source.json > /dev/null
+
       - name: Upload IPA Artifact (Action Run)
         uses: actions/upload-artifact@v4
         with:
@@ -157,6 +176,7 @@ jobs:
           files: |
             MagpieRemote.ipa
             MagpieRemote.ipa.sha256
+            altstore-source.json
           draft: false
           prerelease: false
           make_latest: true

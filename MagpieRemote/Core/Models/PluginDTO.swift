@@ -92,6 +92,10 @@ struct PluginEntryDTO: Codable, Sendable, Identifiable, Hashable {
     var isGateway: Bool?
     var isMiddleware: Bool?
     var isAgent: Bool?
+    var isPage: Bool?
+    var isPrivacy: Bool?
+    var hooks: Bool?
+    var readsSkills: Bool?
     var packageName: String?
     var serves: [String]?
     var moved: [String]?
@@ -101,6 +105,18 @@ struct PluginEntryDTO: Codable, Sendable, Identifiable, Hashable {
     var gatewayOnly: Bool?
     var middlewareOnly: Bool?
     var inMagpieOnly: Bool?
+    /// 自动更新当前实际状态（禁用时为 false）、用户偏好与版本锁定标记。
+    var auto: Bool?
+    var autoWanted: Bool?
+    var pinned: Bool?
+    /// 30 天未用 / 未登录提示（`pluginIdleJSON`）。
+    var idle: PluginIdleDTO?
+    /// 封号风险声明（`risk` / `riskNote`）。
+    var risk: Bool?
+    var riskNote: String?
+    var autoUpdated: PluginUpdatedDTO?
+    var clashes: [PluginClashDTO]?
+    var panelReads: [String]?
     /// 插件的运行选项（`/api/plugins/options`）。
     var options: JSONValue?
     /// 其包建议的示例选项。
@@ -128,10 +144,37 @@ struct PluginEntryDTO: Codable, Sendable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case spec, name, ownName, version, latest, icon, error, off, providers, tools
-        case isGateway, isMiddleware, isAgent, packageName = "package", serves, moved, commit, head, named
-        case gatewayOnly, middlewareOnly, inMagpieOnly
+        case isGateway, isMiddleware, isAgent, isPage, isPrivacy, hooks, readsSkills
+        case packageName = "package", serves, moved, commit, head, named
+        case gatewayOnly, middlewareOnly, inMagpieOnly, auto, autoWanted, pinned, idle, risk, riskNote
+        case autoUpdated, clashes, panelReads
         case options, optionsExample
     }
+}
+
+/// 插件 30 天未使用或未登录状态（`pluginIdleJSON`）。
+struct PluginIdleDTO: Codable, Sendable, Hashable {
+    var reason: String?
+    var days: Int?
+    var lastUsed: String?
+}
+
+/// `GET /api/plugins/scan` 单插件或汇总扫描结果。
+struct PluginScanSummaryDTO: Codable, Sendable, Hashable {
+    var warns: Int?
+    var notes: Int?
+    var more: Int?
+    var off: Bool?
+}
+
+/// 插件声明的冲突警告（`pluginClashJSON`）。
+struct PluginClashDTO: Codable, Sendable, Identifiable, Hashable {
+    var kind: String?
+    var name: String?
+    var other: String?
+    var note: String?
+
+    var id: String { "\(kind ?? "")|\(name ?? "")|\(other ?? "")" }
 }
 
 /// 插件所暴露的 MCP 工具定义
@@ -180,6 +223,10 @@ struct PluginListingDTO: Codable, Sendable, Identifiable {
     var kind: String?
     var summary: [String: String]?
     var npm: PluginNPMDTO?
+    var homepage: String?
+    var stars: Int?
+    var risk: Bool?
+    var riskNote: String?
 
     var id: String { packageName }
 
@@ -198,12 +245,15 @@ struct PluginListingDTO: Codable, Sendable, Identifiable {
         case "agent": return String(localized: "Agent")
         case "tools": return String(localized: "工具")
         case "page": return String(localized: "页面")
+        case "privacy": return String(localized: "隐私模型")
+        case "hooks": return String(localized: "Hooks")
         default: return nil
         }
     }
 
     enum CodingKeys: String, CodingKey {
         case packageName = "package", name, icon, providers, community, replaces, kind, summary, npm
+        case homepage, stars, risk, riskNote
     }
 }
 
@@ -372,8 +422,30 @@ struct PluginPageDTO: Codable, Sendable, Identifiable, Hashable {
     var reads: [String]?
     var service: String?
     var keepAlive: Bool?
+    var hooks: Bool?
 
     var id: String { key.isEmpty ? spec : key }
+
+    var displayTitle: String {
+        if let zh = titles?["zh"], !zh.isEmpty { return zh }
+        if !title.isEmpty { return title }
+        return name
+    }
+}
+
+/// 插件嵌入到现有页面插槽的面板（`GET /api/plugin-panels`）。
+struct PluginPanelDTO: Codable, Sendable, Identifiable, Hashable {
+    var spec: String
+    var name: String
+    var key: String
+    var slot: String
+    var title: String
+    var titles: [String: String]?
+    var url: String
+    var reads: [String]?
+    var providers: [String]?
+
+    var id: String { key.isEmpty ? "\(spec)|\(slot)" : key }
 
     var displayTitle: String {
         if let zh = titles?["zh"], !zh.isEmpty { return zh }

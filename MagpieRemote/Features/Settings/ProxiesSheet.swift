@@ -63,10 +63,10 @@ struct ProxiesSheet: View {
                 }
             }
             .sheet(isPresented: $showingNew) {
-                ProxyEditorSheet(existing: nil, viewModel: viewModel)
+                ProxyEditorSheet(existing: nil, allProxies: proxies, viewModel: viewModel)
             }
             .sheet(item: $editingProxy) { proxy in
-                ProxyEditorSheet(existing: proxy, viewModel: viewModel)
+                ProxyEditorSheet(existing: proxy, allProxies: proxies, viewModel: viewModel)
             }
         }
     }
@@ -79,8 +79,12 @@ struct ProxiesSheet: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(MagpieTheme.textPrimary)
                 MagpieStatusChip(
-                    text: proxy.isSSH ? "SSH" : schemeLabel(proxy.url),
-                    color: proxy.isSSH ? MagpieTheme.purple : MagpieTheme.cyan
+                    text: proxy.isFailoverGroup
+                        ? String(localized: "故障转移")
+                        : (proxy.isSSH ? "SSH" : schemeLabel(proxy.url)),
+                    color: proxy.isFailoverGroup
+                        ? MagpieTheme.amber
+                        : (proxy.isSSH ? MagpieTheme.purple : MagpieTheme.cyan)
                 )
                 Spacer()
                 if testingID == proxy.id {
@@ -95,10 +99,27 @@ struct ProxiesSheet: View {
                 }
             }
 
-            Text(proxy.url)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(MagpieTheme.textMuted)
-                .lineLimit(1)
+            if proxy.isFailoverGroup {
+                let memberNames = (proxy.members ?? []).map { id in
+                    proxies.first(where: { $0.id == id })?.name ?? id
+                }
+                let modeLabel = proxy.mode == "latency" ? String(localized: "延迟最低") : String(localized: "按顺序")
+                Text("\(modeLabel) · \(memberNames.joined(separator: " → "))")
+                    .font(.caption2)
+                    .foregroundStyle(MagpieTheme.textSecondary)
+                    .lineLimit(2)
+                if let using = proxy.using, !using.isEmpty {
+                    let usingName = proxies.first(where: { $0.id == using })?.name ?? using
+                    Text(String(localized: "正在使用 \(usingName)"))
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(MagpieTheme.green)
+                }
+            } else {
+                Text(proxy.url)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(MagpieTheme.textMuted)
+                    .lineLimit(1)
+            }
 
             if let user = proxy.user, !user.isEmpty {
                 HStack(spacing: 6) {
@@ -203,9 +224,10 @@ struct ProxiesSheet: View {
     }
 }
 
-/// 新建或编辑单个命名代理（支持 HTTP / SOCKS5 / SSH）。
+/// 新建或编辑单个命名代理（支持 HTTP / SOCKS5 / SSH 与故障转移组）。
 private struct ProxyEditorSheet: View {
     let existing: SavedProxyDTO?
+    let allProxies: [SavedProxyDTO]
     let viewModel: SettingsViewModel
 
     @Environment(AppModel.self) private var app
@@ -218,20 +240,46 @@ private struct ProxyEditorSheet: View {
     @State private var pass = ""
     @State private var sshKey = ""
     @State private var trustNewKey = false
+    @State private var selectedMembers: [String] = []
+    @State private var failoverMode = ""
     @State private var isWorking = false
     @State private var testResult: ProxyTestResultDTO?
     @State private var localError: String?
     @State private var primed = false
 
+    private var isFailover: Bool { kind == "failover" }
+
     private var isSSH: Bool {
-        kind == "ssh" || url.lowercased().hasPrefix("ssh://")
+        !isFailover && (kind == "ssh" || url.lowercased().hasPrefix("ssh://"))
+    }
+
+    private var plainProxies: [SavedProxyDTO] {
+        allProxies.filter { !$0.isFailoverGroup && $0.id != existing?.id }
+    }
+
+    private var isReferencedByGroup: Bool {
+        guard let existing else { return false }
+        return existing.uses?.contains { !($0.group ?? "").isEmpty } == true
+    }
+
+    private var canOfferFailover: Bool {
+        !isReferencedByGroup && (plainProxies.count >= 2 || existing?.isFailoverGroup == true)
     }
 
     private var normalizedURL: String {
+        if isFailover { return "" }
         let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
         if trimmed.contains("://") { return trimmed }
         return "\(kind)://\(trimmed)"
+    }
+
+    private var canSubmit: Bool {
+        let hasName = !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if isFailover {
+            return hasName && selectedMembers.count >= 2
+        }
+        return hasName && !normalizedURL.isEmpty
     }
 
     var body: some View {
@@ -242,63 +290,142 @@ private struct ProxyEditorSheet: View {
                         Text("HTTP").tag("http")
                         Text("SOCKS5").tag("socks5")
                         Text("SSH").tag("ssh")
+                        if canOfferFailover {
+                            Text(String(localized: "故障转移")).tag("failover")
+                        }
                     }
                     .pickerStyle(.segmented)
 
-                    TextField(String(localized: "代理名称 (例如 Tokyo VPS)"), text: $name)
                     TextField(
-                        isSSH ? "203.0.113.5:22" : "127.0.0.1:7890",
-                        text: $url
+                        isFailover ? String(localized: "代理组名称 (例如 主力故障转移)") : String(localized: "代理名称 (例如 Tokyo VPS)"),
+                        text: $name
                     )
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
+
+                    if !isFailover {
+                        TextField(
+                            isSSH ? "203.0.113.5:22" : "127.0.0.1:7890",
+                            text: $url
+                        )
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                    }
                 } header: {
                     Text(String(localized: "基础信息"))
                 } footer: {
-                    Text(
-                        isSSH
-                            ? String(localized: "填写 SSH 服务器地址与端口（如 ssh://host:22）；magpie 会自动维护转发隧道。")
-                            : String(localized: "支持 http://、https://、socks5://，省略协议时按上方所选补全。")
-                    )
+                    if isFailover {
+                        Text(String(localized: "将多个已保存的单节点代理编成故障转移组；仅在代理连接失败时自动切换下一个。"))
+                    } else {
+                        Text(
+                            isSSH
+                                ? String(localized: "填写 SSH 服务器地址与端口（如 ssh://host:22）；magpie 会自动维护转发隧道。")
+                                : String(localized: "支持 http://、https://、socks5://，省略协议时按上方所选补全。")
+                        )
+                    }
                 }
 
-                Section {
-                    TextField(
-                        isSSH ? String(localized: "用户名") : String(localized: "用户名（可选）"),
-                        text: $user
-                    )
+                if isFailover {
+                    Section {
+                        Picker(String(localized: "选择方式"), selection: $failoverMode) {
+                            Text(String(localized: "按顺序")).tag("")
+                            Text(String(localized: "延迟最低")).tag("latency")
+                        }
+                    } header: {
+                        Text(String(localized: "故障转移策略"))
+                    }
+
+                    Section {
+                        ForEach(Array(selectedMembers.enumerated()), id: \.element) { idx, memberID in
+                            let memberName = plainProxies.first(where: { $0.id == memberID })?.name ?? memberID
+                            HStack(spacing: 8) {
+                                Text("\(idx + 1).")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(MagpieTheme.textMuted)
+                                Text(memberName)
+                                    .font(.subheadline)
+                                Spacer()
+                                if selectedMembers.count >= 2 {
+                                    Button {
+                                        if idx > 0 { selectedMembers.swapAt(idx, idx - 1) }
+                                    } label: {
+                                        Image(systemName: "chevron.up")
+                                            .font(.caption.weight(.bold))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(idx == 0)
+
+                                    Button {
+                                        if idx < selectedMembers.count - 1 { selectedMembers.swapAt(idx, idx + 1) }
+                                    } label: {
+                                        Image(systemName: "chevron.down")
+                                            .font(.caption.weight(.bold))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(idx == selectedMembers.count - 1)
+                                }
+                                Button {
+                                    selectedMembers.removeAll { $0 == memberID }
+                                } label: {
+                                    Image(systemName: "minus.circle.fill")
+                                        .foregroundStyle(MagpieTheme.red)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        let remaining = plainProxies.filter { !selectedMembers.contains($0.id) }
+                        if !remaining.isEmpty {
+                            Menu {
+                                ForEach(remaining) { candidate in
+                                    Button(candidate.name) {
+                                        selectedMembers.append(candidate.id)
+                                    }
+                                }
+                            } label: {
+                                Label(String(localized: "添加成员代理…"), systemImage: "plus.circle")
+                            }
+                        }
+                    } header: {
+                        Text(String(localized: "成员代理（至少 2 个）"))
+                    }
+                } else {
+                    Section {
+                        TextField(
+                            isSSH ? String(localized: "用户名") : String(localized: "用户名（可选）"),
+                            text: $user
+                        )
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
 
-                    SecureField(
-                        isSSH && !sshKey.isEmpty
-                            ? String(localized: "私钥口令（留空保持不变）")
-                            : String(localized: "密码（留空保持不变）"),
-                        text: $pass
-                    )
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                        SecureField(
+                            isSSH && !sshKey.isEmpty
+                                ? String(localized: "私钥口令（留空保持不变）")
+                                : String(localized: "密码（留空保持不变）"),
+                            text: $pass
+                        )
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
 
-                    if isSSH {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(String(localized: "SSH 私钥（可选，PEM/OpenSSH 格式）"))
-                                .font(.caption)
-                                .foregroundStyle(MagpieTheme.textMuted)
-                            TextEditor(text: $sshKey)
-                                .font(.system(size: 10.5, design: .monospaced))
-                                .frame(minHeight: 88)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                        }
+                        if isSSH {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(String(localized: "SSH 私钥（可选，PEM/OpenSSH 格式）"))
+                                    .font(.caption)
+                                    .foregroundStyle(MagpieTheme.textMuted)
+                                TextEditor(text: $sshKey)
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .frame(minHeight: 88)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                            }
 
-                        if existing?.hostKey?.isEmpty == false {
-                            Toggle(String(localized: "信任新的服务器主机指纹"), isOn: $trustNewKey)
-                                .tint(MagpieTheme.amber)
+                            if existing?.hostKey?.isEmpty == false {
+                                Toggle(String(localized: "信任新的服务器主机指纹"), isOn: $trustNewKey)
+                                    .tint(MagpieTheme.amber)
+                            }
                         }
+                    } header: {
+                        Text(String(localized: "认证凭据"))
                     }
-                } header: {
-                    Text(String(localized: "认证凭据"))
                 }
 
                 Section {
@@ -313,7 +440,7 @@ private struct ProxyEditorSheet: View {
                             }
                         }
                     }
-                    .disabled(isWorking || normalizedURL.isEmpty)
+                    .disabled(isWorking || (isFailover ? selectedMembers.count < 2 : normalizedURL.isEmpty))
 
                     if let testResult {
                         if testResult.ok {
@@ -355,7 +482,7 @@ private struct ProxyEditorSheet: View {
                     Button(String(localized: "保存")) {
                         save()
                     }
-                    .disabled(isWorking || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || normalizedURL.isEmpty)
+                    .disabled(isWorking || !canSubmit)
                 }
             }
             .onAppear {
@@ -365,7 +492,11 @@ private struct ProxyEditorSheet: View {
                     name = existing.name
                     url = existing.url
                     user = existing.user ?? ""
-                    if existing.isSSH {
+                    selectedMembers = existing.members ?? []
+                    failoverMode = existing.mode ?? ""
+                    if existing.isFailoverGroup {
+                        kind = "failover"
+                    } else if existing.isSSH {
                         kind = "ssh"
                     } else if existing.url.lowercased().hasPrefix("socks5") {
                         kind = "socks5"
@@ -390,10 +521,12 @@ private struct ProxyEditorSheet: View {
                 client: client,
                 id: existing?.id ?? "",
                 url: normalizedURL,
-                user: user.trimmingCharacters(in: .whitespacesAndNewlines),
-                pass: passValue,
-                key: keyValue,
-                trustNewKey: trustNewKey
+                user: isFailover ? "" : user.trimmingCharacters(in: .whitespacesAndNewlines),
+                pass: isFailover ? nil : passValue,
+                key: isFailover ? nil : keyValue,
+                trustNewKey: isFailover ? false : trustNewKey,
+                members: isFailover ? selectedMembers : nil,
+                mode: isFailover ? failoverMode : nil
             ) {
                 testResult = res
             } else {
@@ -414,10 +547,12 @@ private struct ProxyEditorSheet: View {
                 id: existing?.id ?? "",
                 name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                 url: normalizedURL,
-                user: user.trimmingCharacters(in: .whitespacesAndNewlines),
-                pass: passValue,
-                key: keyValue,
-                trustNewKey: trustNewKey
+                user: isFailover ? "" : user.trimmingCharacters(in: .whitespacesAndNewlines),
+                pass: isFailover ? nil : passValue,
+                key: isFailover ? nil : keyValue,
+                trustNewKey: isFailover ? false : trustNewKey,
+                members: isFailover ? selectedMembers : nil,
+                mode: isFailover ? failoverMode : nil
             )
             isWorking = false
             if ok {

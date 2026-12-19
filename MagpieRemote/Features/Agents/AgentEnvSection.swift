@@ -438,6 +438,12 @@ struct AgentPluginSettingRow: View {
                             .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(MagpieTheme.textMuted)
                     }
+                    if let note = field.note, !note.isEmpty {
+                        Text(note)
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.textMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer()
                 Toggle("", isOn: Binding(
@@ -471,6 +477,12 @@ struct AgentPluginSettingRow: View {
                         Text(field.key)
                             .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(MagpieTheme.textMuted)
+                    }
+                    if let note = field.note, !note.isEmpty {
+                        Text(note)
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.textMuted)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer()
@@ -509,6 +521,12 @@ struct AgentPluginSettingRow: View {
                             Text(field.key)
                                 .font(.system(size: 10.5, design: .monospaced))
                                 .foregroundStyle(MagpieTheme.textMuted)
+                        }
+                        if let note = field.note, !note.isEmpty {
+                            Text(note)
+                                .font(.caption2)
+                                .foregroundStyle(MagpieTheme.textMuted)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Spacer()

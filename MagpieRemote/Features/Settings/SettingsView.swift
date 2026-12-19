@@ -32,10 +32,20 @@ struct SettingsModalState: Sendable {
     var showingSecurity = false
     var showingPrivacyModel = false
     var showingBackupImport = false
+    var showingAutoBackup = false
+    var showingCloudSync = false
+    var showingHelperModels = false
+    var showingSearchAndCheckin = false
+    var showingAdvancedGateway = false
     var showingServerWhatsNew = false
+    var showingImageReader = false
+    var showingRamUsage = false
+    var showingNetworkAndRetry = false
     var showingBackupSheet = false
     var pendingBackupPath: String?
     var backupPath: String?
+    var pendingBackupNotice: String?
+    var backupNotice: String?
     var backupError: String?
     var showingDavsync = false
     var davsyncStatus: JSONValue?
@@ -43,20 +53,50 @@ struct SettingsModalState: Sendable {
 
     mutating func openBackupSheet() {
         pendingBackupPath = nil
+        pendingBackupNotice = nil
         showingBackupSheet = true
     }
 
     mutating func handleBackupExported(path: String?) {
+        handleBackupExported(path: path, notice: nil)
+    }
+
+    mutating func handleBackupExported(result: BackupExportResultDTO?) {
+        guard let result else {
+            handleBackupExported(path: nil, notice: nil)
+            return
+        }
+        var lines: [String] = []
+        if let path = result.path, !path.isEmpty {
+            lines.append(path)
+        }
+        if let moved = result.signInsMoved, !moved.isEmpty {
+            let names = moved.joined(separator: "、")
+            lines.append(String(localized: "已迁出单机登录：\(names)（本机已停止使用，请仅在一台电脑导入此文件）"))
+        }
+        if let stay = result.signInsStay, !stay.isEmpty {
+            let names = stay.joined(separator: "、")
+            lines.append(String(localized: "以下单机登录留在当前电脑：\(names)（在目标电脑请重新登录，或勾选「迁移单机订阅登录」）"))
+        }
+        let notice = lines.isEmpty ? nil : lines.joined(separator: "\n\n")
+        handleBackupExported(path: result.path, notice: notice)
+    }
+
+    private mutating func handleBackupExported(path: String?, notice: String?) {
         backupError = nil
         guard let path else {
             pendingBackupPath = nil
+            pendingBackupNotice = nil
             return
         }
         if showingBackupSheet {
             pendingBackupPath = path
+            pendingBackupNotice = notice
         } else {
             pendingBackupPath = nil
+            pendingBackupNotice = nil
             backupPath = path
+            backupNotice = notice
         }
     }
 
@@ -64,6 +104,8 @@ struct SettingsModalState: Sendable {
         if let pending = pendingBackupPath {
             pendingBackupPath = nil
             backupPath = pending
+            backupNotice = pendingBackupNotice
+            pendingBackupNotice = nil
         }
     }
 }
@@ -115,23 +157,32 @@ struct SettingsPageContent: View {
                 SettingsPrivacySectionView(
                     viewModel: viewModel,
                     onUpdateBool: updateBool,
-                    onOpenPrivacyModel: { modals.showingPrivacyModel = true }
+                    onOpenPrivacyModel: { modals.showingPrivacyModel = true },
+                    onOpenImageReader: { modals.showingImageReader = true }
                 )
                 SettingsObservabilitySectionView(viewModel: viewModel)
                 SettingsBackupSectionView(
                     backupError: modals.backupError,
+                    onOpenAutoBackup: { modals.showingAutoBackup = true },
                     onOpenBackup: { modals.openBackupSheet() },
                     onOpenImport: { modals.showingBackupImport = true }
+                )
+                SettingsUpstreamHubSectionView(
+                    onOpenHelperModels: { modals.showingHelperModels = true },
+                    onOpenSearchAndCheckin: { modals.showingSearchAndCheckin = true },
+                    onOpenAdvancedGateway: { modals.showingAdvancedGateway = true },
+                    onOpenNetworkAndRetry: { modals.showingNetworkAndRetry = true }
                 )
                 SettingsDavsyncSectionView(
                     davsyncStatus: modals.davsyncStatus,
                     davsyncResult: modals.davsyncResult,
-                    onOpenDavsync: openDavsync
+                    onOpenDavsync: { modals.showingCloudSync = true }
                 )
                 SettingsAboutSectionView(
                     viewModel: viewModel,
                     onUpdateString: updateString,
                     onOpenServerWhatsNew: { modals.showingServerWhatsNew = true },
+                    onOpenRamUsage: { modals.showingRamUsage = true },
                     onRequestRestart: { modals.showingRestartConfirm = true },
                     onRequestDisconnect: { modals.showingDisconnect = true }
                 )
@@ -254,7 +305,12 @@ private struct SettingsAlertsModifier: ViewModifier {
                 String(localized: "备份已导出"),
                 isPresented: Binding(
                     get: { modals.backupPath != nil },
-                    set: { if !$0 { modals.backupPath = nil } }
+                    set: {
+                        if !$0 {
+                            modals.backupPath = nil
+                            modals.backupNotice = nil
+                        }
+                    }
                 )
             ) {
                 Button(String(localized: "复制路径")) {
@@ -262,12 +318,14 @@ private struct SettingsAlertsModifier: ViewModifier {
                         UIPasteboard.general.string = path
                     }
                     modals.backupPath = nil
+                    modals.backupNotice = nil
                 }
                 Button(String(localized: "完成"), role: .cancel) {
                     modals.backupPath = nil
+                    modals.backupNotice = nil
                 }
             } message: {
-                Text(modals.backupPath ?? "")
+                Text(modals.backupNotice ?? modals.backupPath ?? "")
             }
     }
 }
@@ -295,17 +353,18 @@ private struct SettingsSheetsModifier: ViewModifier {
                 }
             ) {
                 BackupExportSheet(
-                    onExport: { passphrase, keys, signIns, usage in
+                    onExportWithMove: { passphrase, keys, signIns, moveSignIns, usage in
                         guard let client = app.client else { return nil }
                         let result = await viewModel.exportBackup(
                             client: client,
                             passphrase: passphrase,
                             includeKeys: keys,
                             includeSignIns: signIns,
-                            includeUsage: usage
+                            includeUsage: usage,
+                            moveSignIns: moveSignIns
                         )
                         if let result {
-                            modals.handleBackupExported(path: result.path)
+                            modals.handleBackupExported(result: result)
                         } else {
                             modals.backupError = viewModel.errorMessage ?? String(localized: "导出失败")
                         }
@@ -358,6 +417,30 @@ private struct SettingsExtendedSheetsModifier: ViewModifier {
             }
             .sheet(isPresented: $modals.showingServerWhatsNew) {
                 SettingsServerWhatsNewSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $modals.showingAutoBackup) {
+                SettingsAutoBackupSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $modals.showingCloudSync) {
+                SettingsCloudSyncSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $modals.showingHelperModels) {
+                SettingsHelperModelsSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $modals.showingSearchAndCheckin) {
+                SettingsSearchAndCheckinSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $modals.showingAdvancedGateway) {
+                SettingsAdvancedGatewayAndAlertsSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $modals.showingImageReader) {
+                SettingsImageReaderSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $modals.showingRamUsage) {
+                SettingsRamUsageSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $modals.showingNetworkAndRetry) {
+                SettingsNetworkAndRetrySheet(viewModel: viewModel)
             }
     }
 }
@@ -564,7 +647,9 @@ private struct SettingsAppearanceSectionView: View {
                     ("zh", "简体中文"),
                     ("zh-TW", "繁體中文"),
                     ("en", "English"),
-                    ("ja", "日本語")
+                    ("ja", "日本語"),
+                    ("ko", "한국어"),
+                    ("de", "Deutsch")
                 ]
             )
             SettingsRowDividerView()
@@ -737,7 +822,108 @@ private struct SettingsUsageSectionView: View {
                 tint: MagpieTheme.accent,
                 isOn: SettingsBindings.bool(from: settings, key: "inUncached", fallback: false, onSet: onUpdateBool)
             )
+            if settings?.quotaReads != "asked" {
+                SettingsRowDividerView()
+                SettingsIntPickerRowView(
+                    title: String(localized: "后台自动刷新额度"),
+                    subtitle: String(localized: "按固定间隔在后台读取配额，面板与告警共用"),
+                    icon: "arrow.clockwise.circle.fill",
+                    tint: MagpieTheme.green,
+                    selection: Binding(
+                        get: { settings?.quotaEvery ?? 0 },
+                        set: { every in
+                            guard let client = app.client else { return }
+                            Task {
+                                if await viewModel.setQuotaEvery(client: client, every: every),
+                                   let updated = viewModel.settings {
+                                    app.syncSettings(updated)
+                                }
+                            }
+                        }
+                    ),
+                    options: [
+                        (0, String(localized: "关闭")),
+                        (5, String(localized: "5 分钟")),
+                        (10, String(localized: "10 分钟")),
+                        (15, String(localized: "15 分钟")),
+                        (20, String(localized: "20 分钟")),
+                        (30, String(localized: "30 分钟"))
+                    ]
+                )
+            }
+            SettingsRowDividerView()
+            cardDetailsRow
         }
+    }
+
+    private var cardDetailsRow: some View {
+        let canonical: [(id: String, label: String)] = [
+            ("pace", String(localized: "节奏值")),
+            ("whole", String(localized: "整周期估算")),
+            ("cost", String(localized: "估算 API 价")),
+            ("resets", String(localized: "重置卡行"))
+        ]
+        let hidden = Set(settings?.cardHide ?? [])
+        let shown = canonical.filter { !hidden.contains($0.id) }
+        let summary: String = {
+            if shown.count == canonical.count { return String(localized: "全部显示") }
+            if shown.isEmpty { return String(localized: "仅重置时间") }
+            return shown.map(\.label).joined(separator: " · ")
+        }()
+
+        return HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(MagpieTheme.amberSoft)
+                    .frame(width: 30, height: 30)
+                Image(systemName: "eye.slash.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(MagpieTheme.amber)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "额度卡片详情显示"))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(MagpieTheme.textPrimary)
+                Text(String(localized: "选择卡片上保留的明细与重置次数行"))
+                    .font(.caption2)
+                    .foregroundStyle(MagpieTheme.textMuted)
+            }
+            Spacer()
+            Menu {
+                ForEach(canonical, id: \.id) { part in
+                    let isShown = !hidden.contains(part.id)
+                    Button {
+                        guard let client = app.client else { return }
+                        var nextHidden = hidden
+                        if isShown { nextHidden.insert(part.id) } else { nextHidden.remove(part.id) }
+                        let ordered = canonical.map(\.id).filter { nextHidden.contains($0) }
+                        Task {
+                            await viewModel.update(client: client, key: "cardHide", value: ordered)
+                            if let updated = viewModel.settings {
+                                app.syncSettings(updated)
+                            }
+                        }
+                    } label: {
+                        if isShown {
+                            Label(part.label, systemImage: "checkmark")
+                        } else {
+                            Text(part.label)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(summary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(MagpieTheme.accent)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 }
 
@@ -979,6 +1165,13 @@ private struct SettingsCodexGatewayModelsSubgroup: View {
         viewModel.settings
     }
 
+    private var compactWindowLabel: String {
+        if let at = settings?.compactAt, at > 0 {
+            return String(localized: "在 \(UsageDTO.formatTokens(at)) 处压缩")
+        }
+        return String(localized: "在 272K 处压缩")
+    }
+
     var body: some View {
         SettingsStringPickerRowView(
             title: String(localized: "生图默认分辨率"),
@@ -994,12 +1187,43 @@ private struct SettingsCodexGatewayModelsSubgroup: View {
             ]
         )
         SettingsRowDividerView()
-        SettingsToggleRowView(
-            title: String(localized: "完整上下文窗口"),
-            subtitle: String(localized: "告知 Agent 模型的完整窗口，而不是可用工作窗口"),
+        SettingsStringPickerRowView(
+            title: String(localized: "长对话窗口"),
+            subtitle: String(localized: "控制告知 Agent 的上下文窗口：工作窗口压缩、模型默认窗口或最大完整窗口"),
             icon: "rectangle.expand.vertical",
             tint: MagpieTheme.cyan,
-            isOn: SettingsBindings.bool(from: settings, key: "fullContext", fallback: false, onSet: onUpdateBool)
+            selection: Binding(
+                get: {
+                    if settings?.fullContext == true {
+                        return settings?.defaultWindow == true ? "default" : "full"
+                    }
+                    return "compact"
+                },
+                set: { mode in
+                    guard let client = app.client else { return }
+                    MagpieHaptics.light()
+                    Task {
+                        let ok: Bool
+                        switch mode {
+                        case "default":
+                            ok = await viewModel.setFullContext(client: client, on: true, defaultWindow: true)
+                        case "full":
+                            ok = await viewModel.setFullContext(client: client, on: true, defaultWindow: false)
+                        default:
+                            ok = await viewModel.setFullContext(client: client, on: false, defaultWindow: false)
+                        }
+                        if ok, let updated = viewModel.settings {
+                            app.syncSettings(updated)
+                            MagpieHaptics.success()
+                        }
+                    }
+                }
+            ),
+            options: [
+                ("compact", compactWindowLabel),
+                ("default", String(localized: "默认窗口")),
+                ("full", String(localized: "完整窗口"))
+            ]
         )
         SettingsRowDividerView()
         SettingsToggleRowView(
@@ -1092,13 +1316,14 @@ private struct SettingsPrivacySectionView: View {
     let viewModel: SettingsViewModel
     let onUpdateBool: (String, Bool) -> Void
     let onOpenPrivacyModel: () -> Void
+    let onOpenImageReader: () -> Void
 
     private var settings: SettingsDTO? {
         viewModel.settings ?? app.state?.settings
     }
 
     var body: some View {
-        SettingsSectionContainer(String(localized: "隐私与脱敏"), icon: "shield.lefthalf.filled", tint: MagpieTheme.green) {
+        SettingsSectionContainer(String(localized: "隐私与安全"), icon: "shield.lefthalf.filled", tint: MagpieTheme.green) {
             SettingsToggleRowView(
                 title: String(localized: "启用脱敏"),
                 subtitle: String(localized: "请求离开设备前替换凭证与密钥"),
@@ -1146,6 +1371,71 @@ private struct SettingsPrivacySectionView: View {
                 tint: MagpieTheme.amber,
                 isOn: SettingsBindings.bool(from: settings, key: "hideRequestText", fallback: false, onSet: onUpdateBool)
             )
+            SettingsRowDividerView()
+            SettingsToggleRowView(
+                title: String(localized: "网关模式显示请求正文"),
+                subtitle: String(localized: "仅在共享网关模式下生效，默认不记录调用方提示词"),
+                icon: "eye.fill",
+                tint: MagpieTheme.cyan,
+                isOn: SettingsBindings.bool(from: settings, key: "showRequestText", fallback: false, onSet: onUpdateBool)
+            )
+            SettingsRowDividerView()
+            SettingsToggleRowView(
+                title: String(localized: "检查插件与技能安全"),
+                subtitle: String(localized: "安装及加载前扫描潜在风险代码与提示词"),
+                icon: "checkmark.shield.fill",
+                tint: MagpieTheme.green,
+                isOn: Binding(
+                    get: { !(settings?.skillCheckOff ?? false) },
+                    set: { onUpdateBool("skillCheckOff", !$0) }
+                )
+            )
+            SettingsRowDividerView()
+            SettingsToggleRowView(
+                title: String(localized: "图片文字脱敏"),
+                subtitle: String(localized: "请求离开本机前识别并遮盖图片内的敏感文字"),
+                icon: "photo.badge.checkmark",
+                tint: MagpieTheme.accent,
+                isOn: Binding(
+                    get: { !(settings?.redactImagesOff ?? false) },
+                    set: { onUpdateBool("redactImagesOff", !$0) }
+                )
+            )
+            SettingsRowDividerView()
+            SettingsToggleRowView(
+                title: String(localized: "图片无法读取时拦截"),
+                subtitle: String(localized: "OCR 不可用或图片无法解析时阻止原图直接外发"),
+                icon: "exclamationmark.shield.fill",
+                tint: MagpieTheme.red,
+                isOn: SettingsBindings.bool(from: settings, key: "redactImagesStrict", fallback: false, onSet: onUpdateBool)
+            )
+            SettingsRowDividerView()
+            SettingsNavRowView(
+                title: String(localized: "本地图片 OCR 阅读器"),
+                subtitle: String(localized: "管理 PP-OCR 模型或切换至系统内置识别"),
+                icon: "text.viewfinder",
+                tint: MagpieTheme.cyan,
+                action: onOpenImageReader
+            ) {
+                if let reader = settings?.imageReader, !reader.isEmpty {
+                    MagpieStatusChip(text: reader, color: MagpieTheme.cyan)
+                }
+            }
+            if let groups = settings?.privacyGroups, !groups.isEmpty {
+                ForEach(groups) { group in
+                    if let cats = group.categories, !cats.isEmpty {
+                        ForEach(cats) { cat in
+                            SettingsRowDividerView()
+                            SettingsInfoRowView(
+                                title: "\(group.name) · \(cat.name)",
+                                value: cat.on ? String(localized: "已启用") : String(localized: "已关闭"),
+                                icon: "shield.fill",
+                                tint: cat.on ? MagpieTheme.green : MagpieTheme.textMuted
+                            )
+                        }
+                    }
+                }
+            }
             SettingsRowDividerView()
             SettingsToggleRowView(
                 title: String(localized: "关闭全部 Agent 遥测"),
@@ -1375,11 +1665,23 @@ private struct SettingsObservabilitySectionView: View {
 
 private struct SettingsBackupSectionView: View {
     let backupError: String?
+    let onOpenAutoBackup: () -> Void
     let onOpenBackup: () -> Void
     let onOpenImport: () -> Void
 
     var body: some View {
         SettingsSectionContainer(String(localized: "备份与恢复"), icon: "externaldrive.fill", tint: MagpieTheme.cyan) {
+            SettingsNavRowView(
+                title: String(localized: "定时自动备份与 iCloud Drive"),
+                subtitle: String(localized: "配置自动备份频率、保留份数、iCloud 目录及一键快照恢复"),
+                icon: "clock.arrow.circlepath",
+                tint: MagpieTheme.green,
+                verticalPadding: 13,
+                action: onOpenAutoBackup
+            ) {
+                EmptyView()
+            }
+            SettingsRowDividerView()
             SettingsNavRowView(
                 title: String(localized: "导出备份到服务器"),
                 subtitle: String(localized: "打包提供方、方案快照、Agent 与知识库设置，写入服务器 Downloads 目录"),
@@ -1415,21 +1717,76 @@ private struct SettingsBackupSectionView: View {
     }
 }
 
+private struct SettingsUpstreamHubSectionView: View {
+    let onOpenHelperModels: () -> Void
+    let onOpenSearchAndCheckin: () -> Void
+    let onOpenAdvancedGateway: () -> Void
+    let onOpenNetworkAndRetry: () -> Void
+
+    var body: some View {
+        SettingsSectionContainer(String(localized: "多模态、搜索与进阶控制"), icon: "slider.horizontal.3", tint: MagpieTheme.accent) {
+            SettingsNavRowView(
+                title: String(localized: "多模态与辅助模型（STT / TTS / 翻译 / 起草）"),
+                subtitle: String(localized: "配置语音转写、语音合成、视觉/生图、简洁输出、命名规则与上下文上限"),
+                icon: "waveform.and.mic",
+                tint: MagpieTheme.accent,
+                verticalPadding: 13,
+                action: onOpenHelperModels
+            ) {
+                EmptyView()
+            }
+            SettingsRowDividerView()
+            SettingsNavRowView(
+                title: String(localized: "联网搜索、网页抓取与每日签到"),
+                subtitle: String(localized: "管理搜索 API、web_fetch 阅读器及 WorkBuddy / Trae / MiniMax / 中转站签到"),
+                icon: "magnifyingglass.circle.fill",
+                tint: MagpieTheme.cyan,
+                verticalPadding: 13,
+                action: onOpenSearchAndCheckin
+            ) {
+                EmptyView()
+            }
+            SettingsRowDividerView()
+            SettingsNavRowView(
+                title: String(localized: "Bark / 钉钉推送、Codex 预热与访问白名单"),
+                subtitle: String(localized: "配置 Bark / 钉钉 / Server 酱、Codex 层级与预热、接入密码、IP/CORS 与镜像"),
+                icon: "bell.badge.fill",
+                tint: MagpieTheme.amber,
+                verticalPadding: 13,
+                action: onOpenAdvancedGateway
+            ) {
+                EmptyView()
+            }
+            SettingsRowDividerView()
+            SettingsNavRowView(
+                title: String(localized: "隧道、本机密钥、重试规则与更新时机"),
+                subtitle: String(localized: "配置 Tunnels、LocalKey、同步代理、重试状态码、保活等待与更新说明时机"),
+                icon: "arrow.triangle.branch",
+                tint: MagpieTheme.purple,
+                verticalPadding: 13,
+                action: onOpenNetworkAndRetry
+            ) {
+                EmptyView()
+            }
+        }
+    }
+}
+
 private struct SettingsDavsyncSectionView: View {
     let davsyncStatus: JSONValue?
     let davsyncResult: String?
     let onOpenDavsync: () -> Void
 
     var body: some View {
-        SettingsSectionContainer(String(localized: "WebDAV 同步"), icon: "arrow.triangle.2.circlepath", tint: MagpieTheme.purple) {
+        SettingsSectionContainer(String(localized: "云端同步"), icon: "arrow.triangle.2.circlepath", tint: MagpieTheme.purple) {
             Button(action: onOpenDavsync) {
                 HStack(spacing: 12) {
                     SettingsGlyphView(icon: "arrow.triangle.2.circlepath", tint: MagpieTheme.purple)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "WebDAV 同步设置"))
+                        Text(String(localized: "WebDAV / S3 / Git / Azure 云端同步"))
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(MagpieTheme.textPrimary)
-                        Text(String(localized: "将提供方与方案快照备份到 WebDAV 服务器并在多设备间同步"))
+                        Text(String(localized: "支持变更预览、撤销同步、仅跟随云端与 Azure Blob 等多后端同步"))
                             .font(.caption2)
                             .foregroundStyle(MagpieTheme.textMuted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1473,6 +1830,7 @@ private struct SettingsAboutSectionView: View {
     @Bindable var viewModel: SettingsViewModel
     let onUpdateString: (String, String) -> Void
     let onOpenServerWhatsNew: () -> Void
+    let onOpenRamUsage: () -> Void
     let onRequestRestart: () -> Void
     let onRequestDisconnect: () -> Void
 
@@ -1516,6 +1874,16 @@ private struct SettingsAboutSectionView: View {
                 icon: "doc.plaintext.fill",
                 tint: MagpieTheme.cyan,
                 action: onOpenServerWhatsNew
+            ) {
+                EmptyView()
+            }
+            SettingsRowDividerView()
+            SettingsNavRowView(
+                title: String(localized: "服务端内存占用"),
+                subtitle: String(localized: "查看进程常驻内存与 Go 堆按包分布"),
+                icon: "memorychip",
+                tint: MagpieTheme.purple,
+                action: onOpenRamUsage
             ) {
                 EmptyView()
             }
@@ -2246,12 +2614,23 @@ private struct DavsyncSheet: View {
 // MARK: - 备份导出面板
 
 struct BackupExportSheet: View {
-    let onExport: (String, Bool, Bool, Bool) async -> BackupExportResultDTO?
+    let onExportWithMove: (String, Bool, Bool, Bool, Bool) async -> BackupExportResultDTO?
+
+    init(onExportWithMove: @escaping (String, Bool, Bool, Bool, Bool) async -> BackupExportResultDTO?) {
+        self.onExportWithMove = onExportWithMove
+    }
+
+    init(onExport: @escaping (String, Bool, Bool, Bool) async -> BackupExportResultDTO?) {
+        self.onExportWithMove = { pass, keys, signIns, _, usage in
+            await onExport(pass, keys, signIns, usage)
+        }
+    }
 
     @Environment(\.dismiss) private var dismiss
     @State private var passphrase = ""
     @State private var includeKeys = true
     @State private var includeSignIns = false
+    @State private var moveSignIns = false
     @State private var includeUsage = true
     @State private var working = false
     @State private var errorMessage: String?
@@ -2270,6 +2649,19 @@ struct BackupExportSheet: View {
                 Section {
                     Toggle(String(localized: "包含提供方密钥"), isOn: $includeKeys)
                     Toggle(String(localized: "包含订阅登录状态"), isOn: $includeSignIns)
+                        .onChange(of: includeSignIns) { _, on in
+                            if !on { moveSignIns = false }
+                        }
+                    if includeSignIns {
+                        Toggle(isOn: $moveSignIns) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(String(localized: "迁移单机订阅登录到备份文件"))
+                                Text(String(localized: "WorkBuddy、Qoder CN、CodeArts、MiniMax Code 等单机令牌将移入文件，导出后本机停止使用"))
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.amber)
+                            }
+                        }
+                    }
                     Toggle(String(localized: "包含用量历史"), isOn: $includeUsage)
                 } footer: {
                     Text(String(localized: "备份写入服务器 Downloads 文件夹；完成后显示保存路径。"))
@@ -2307,14 +2699,14 @@ struct BackupExportSheet: View {
             }
         }
         .interactiveDismissDisabled(working)
-        .presentationDetents([.height(430), .medium, .large])
+        .presentationDetents([.height(500), .medium, .large])
     }
 
     private func export() {
         working = true
         errorMessage = nil
         Task {
-            let result = await onExport(passphrase, includeKeys, includeSignIns, includeUsage)
+            let result = await onExportWithMove(passphrase, includeKeys, includeSignIns, includeSignIns && moveSignIns, includeUsage)
             working = false
             if result != nil {
                 dismiss()
@@ -2556,9 +2948,16 @@ struct SettingsAgentTuningSheet: View {
     @State private var resetDaysMost = 0
     @State private var resetWaitHours = 0
     @State private var compactPcts: [String: Int] = [:]
+    @State private var agentCompactModes: [String: String] = [:]
+    @State private var agentCompactAtDrafts: [String: String] = [:]
     @State private var primed = false
 
     private let compactAgents = ["codex", "claude", "grok", "qwen"]
+    private let windowCompactAgents: [(id: String, name: String)] = [
+        ("codex", "Codex"),
+        ("claude", "Claude Code"),
+        ("grok", "Grok Build")
+    ]
     private var current: SettingsDTO? { viewModel.settings ?? app.state?.settings }
 
     static func clamped(_ value: Int?, in range: ClosedRange<Int>, fallback: Int = 0) -> Int {
@@ -2610,6 +3009,49 @@ struct SettingsAgentTuningSheet: View {
                 }
 
                 Section {
+                    ForEach(windowCompactAgents, id: \.id) { item in
+                        let mode = agentCompactModes[item.id] ?? "follow"
+                        VStack(alignment: .leading, spacing: 6) {
+                            Picker(item.name, selection: Binding(
+                                get: { agentCompactModes[item.id] ?? "follow" },
+                                set: { next in
+                                    agentCompactModes[item.id] = next
+                                    applyAgentCompact(agent: item.id, mode: next)
+                                }
+                            )) {
+                                Text(item.id == "grok" ? String(localized: "跟随全局（Grok 默认窗口）") : String(localized: "跟随全局")).tag("follow")
+                                Text(String(localized: "按阈值压缩")).tag("compact")
+                                Text(String(localized: "默认窗口")).tag("default")
+                                Text(String(localized: "完整窗口")).tag("full")
+                            }
+
+                            if mode == "compact" {
+                                HStack {
+                                    TextField(
+                                        String(localized: "压缩阈值（Token，0=工作窗口 272K）"),
+                                        text: Binding(
+                                            get: { agentCompactAtDrafts[item.id] ?? "" },
+                                            set: { agentCompactAtDrafts[item.id] = $0 }
+                                        )
+                                    )
+                                    .keyboardType(.numberPad)
+                                    .font(.caption)
+                                    Button(String(localized: "应用")) {
+                                        applyAgentCompact(agent: item.id, mode: "compact")
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text(String(localized: "各 Agent 长对话窗口"))
+                } footer: {
+                    Text(String(localized: "默认窗口告知模型列表的常规上下文；完整窗口告知模型最大上限；按阈值压缩则限制工作窗口大小。"))
+                }
+
+                Section {
                     ForEach(compactAgents, id: \.self) { agent in
                         let pct = Self.clamped(compactPcts[agent], in: 0...100)
                         Stepper(
@@ -2653,8 +3095,47 @@ struct SettingsAgentTuningSheet: View {
                     safePcts[key] = Self.clamped(value, in: 0...100)
                 }
                 compactPcts = safePcts
+                var modes: [String: String] = [:]
+                var drafts: [String: String] = [:]
+                for item in windowCompactAgents {
+                    if let cfg = current.agentCompacts?[item.id] {
+                        if cfg.full == true {
+                            modes[item.id] = cfg.defaultWindow == true ? "default" : "full"
+                        } else {
+                            modes[item.id] = "compact"
+                            if let at = cfg.at, at > 0 {
+                                drafts[item.id] = "\(at)"
+                            }
+                        }
+                    } else {
+                        modes[item.id] = "follow"
+                    }
+                }
+                agentCompactModes = modes
+                agentCompactAtDrafts = drafts
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private func applyAgentCompact(agent: String, mode: String) {
+        guard let client = app.client else { return }
+        let at = Int((agentCompactAtDrafts[agent] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        Task {
+            let ok: Bool
+            switch mode {
+            case "follow":
+                ok = await viewModel.setAgentCompact(client: client, agent: agent, own: false, full: false, defaultWindow: false, at: 0)
+            case "default":
+                ok = await viewModel.setAgentCompact(client: client, agent: agent, own: true, full: true, defaultWindow: true, at: 0)
+            case "full":
+                ok = await viewModel.setAgentCompact(client: client, agent: agent, own: true, full: true, defaultWindow: false, at: 0)
+            default:
+                ok = await viewModel.setAgentCompact(client: client, agent: agent, own: true, full: false, defaultWindow: false, at: max(0, at))
+            }
+            if ok, let updated = viewModel.settings {
+                app.syncSettings(updated)
+            }
+        }
     }
 }

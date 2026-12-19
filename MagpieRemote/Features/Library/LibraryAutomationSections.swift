@@ -1362,6 +1362,7 @@ struct LibraryHooksSection: View {
     let searchText: String
 
     @State private var editingTarget: HookEditTarget?
+    @State private var bringInTarget: LibraryFoundHookDTO?
 
     private var hooks: [LibraryHookDTO] { viewModel.library?.hooks ?? [] }
     private var hookAgents: [LibraryHookAgentDTO] { viewModel.library?.hookAgents ?? [] }
@@ -1457,8 +1458,7 @@ struct LibraryHooksSection: View {
                             Spacer(minLength: 4)
                             if item.canImport {
                                 Button(String(localized: "纳管")) {
-                                    guard let client = app.client else { return }
-                                    Task { _ = await viewModel.importFoundHooks(client: client, keys: [item.key]) }
+                                    bringInTarget = item
                                 }
                                 .font(.caption.weight(.semibold))
                                 .buttonStyle(.plain)
@@ -1510,6 +1510,14 @@ struct LibraryHooksSection: View {
                     guard let client = app.client else { return false }
                     return await viewModel.removeHook(client: client, name: name)
                 }
+            )
+        }
+        .sheet(item: $bringInTarget) { item in
+            LibraryFoundHookBringInSheet(
+                item: item,
+                existingHook: hooks.first(where: { $0.name == item.joins }),
+                hookAgents: hookAgents,
+                viewModel: viewModel
             )
         }
     }
@@ -1795,5 +1803,159 @@ struct LibraryCompactEmptyCard: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
         .magpieCard()
+    }
+}
+
+// MARK: - 纳管发现的 Hook 并选择同时分发的 Agent（`hooks/import` + `hooks/agents-some`）
+
+private struct LibraryFoundHookBringInSheet: View {
+    let item: LibraryFoundHookDTO
+    let existingHook: LibraryHookDTO?
+    let hookAgents: [LibraryHookAgentDTO]
+    var viewModel: LibraryViewModel
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var selectedExtraAgents: Set<String> = []
+    @State private var saving = false
+
+    private var hookEvent: String {
+        item.hook?.event ?? item.event
+    }
+
+    private var lockedAgents: Set<String> {
+        var set: Set<String> = [item.agent]
+        if let existingHook {
+            set.formUnion(existingHook.agents)
+        }
+        return set
+    }
+
+    private func disabledReason(for agent: LibraryHookAgentDTO) -> String? {
+        if let no = agent.no, !no.isEmpty {
+            return no
+        }
+        if let events = agent.events, !events.isEmpty, !hookEvent.isEmpty, !events.contains(hookEvent) {
+            return String(localized: "不支持事件 \(hookEvent)")
+        }
+        if hookEvent == "session-start",
+           let matcher = item.hook?.matcher ?? item.matcher,
+           !matcher.isEmpty,
+           let starts = agent.starts, !starts.isEmpty, !starts.contains(matcher) {
+            return String(localized: "不支持启动匹配器 \(matcher)")
+        }
+        return nil
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Text(item.hook?.name ?? item.event)
+                                .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(MagpieTheme.textPrimary)
+                            MagpieStatusChip(text: hookEvent, color: MagpieTheme.accent)
+                            if let matcher = item.hook?.matcher ?? item.matcher, !matcher.isEmpty {
+                                MagpieStatusChip(text: matcher, color: MagpieTheme.cyan)
+                            }
+                        }
+                        Text(item.commands.joined(separator: " && "))
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(MagpieTheme.textSecondary)
+                            .lineLimit(3)
+                        if let joins = item.joins, !joins.isEmpty {
+                            Text(String(localized: "将合并到已有知识库 Hook「\(joins)」"))
+                                .font(.caption2)
+                                .foregroundStyle(MagpieTheme.cyan)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                } header: {
+                    Text(String(localized: "待纳管的 Hook"))
+                }
+
+                Section {
+                    ForEach(hookAgents) { agent in
+                        let isLocked = lockedAgents.contains(agent.id)
+                        let reason = isLocked ? nil : disabledReason(for: agent)
+                        HStack(spacing: 10) {
+                            MagpieIconView(
+                                icon: viewModel.agentIcon(agent.id),
+                                name: viewModel.agentName(agent.id),
+                                size: 22,
+                                cornerRadius: 5
+                            )
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(viewModel.agentName(agent.id))
+                                    .font(.subheadline)
+                                    .foregroundStyle(reason == nil ? MagpieTheme.textPrimary : MagpieTheme.textMuted)
+                                if let reason {
+                                    Text(reason)
+                                        .font(.caption2)
+                                        .foregroundStyle(MagpieTheme.textMuted)
+                                }
+                            }
+                            Spacer()
+                            if isLocked {
+                                MagpieStatusChip(text: String(localized: "已有"), color: MagpieTheme.green)
+                            } else if reason != nil {
+                                Image(systemName: "nosign")
+                                    .font(.caption)
+                                    .foregroundStyle(MagpieTheme.textMuted)
+                            } else {
+                                Toggle("", isOn: Binding(
+                                    get: { selectedExtraAgents.contains(agent.id) },
+                                    set: { on in
+                                        if on { selectedExtraAgents.insert(agent.id) }
+                                        else { selectedExtraAgents.remove(agent.id) }
+                                    }
+                                ))
+                                .labelsHidden()
+                                .tint(MagpieTheme.accent)
+                            }
+                        }
+                    }
+                } header: {
+                    Text(String(localized: "同时分发给其他 Agent（可选）"))
+                } footer: {
+                    Text(String(localized: "纳管后原 Agent 会继续运行该 Hook；勾选其他兼容 Agent 可在一步内同步生效。"))
+                }
+            }
+            .navigationTitle(String(localized: "纳管 Hook"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "取消")) { dismiss() }
+                        .disabled(saving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        confirm()
+                    } label: {
+                        if saving { ProgressView().controlSize(.small) }
+                        else { Text(String(localized: "纳管")).fontWeight(.semibold) }
+                    }
+                    .disabled(saving)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func confirm() {
+        guard let client = app.client else { return }
+        saving = true
+        Task {
+            let ok = await viewModel.importFoundHook(
+                client: client,
+                item: item,
+                extraAgents: selectedExtraAgents.sorted()
+            )
+            saving = false
+            if ok { dismiss() }
+        }
     }
 }

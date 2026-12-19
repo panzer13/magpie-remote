@@ -67,10 +67,12 @@ final class GatewayViewModel {
     var accounts: [GatewayModelDTO] = []
     var accountWindows: [GatewayAccountWindowDTO] = []
     var accountGroups: [GatewayAccountGroupDTO] = []
+    var mcpServers: [GatewayMCPServerDTO] = []
     var agentsOff = AgentsOffDTO()
     var callDetail: GatewayCallDetailDTO?
     var gatewayFixNotice: String?
     var gatewayMode: String = ""
+    var usageHidden = false
     var isLoading = false
     var isOperating = false
     var isUpdatingAgentsOff = false
@@ -82,6 +84,9 @@ final class GatewayViewModel {
         do {
             let res = try await client.send(.get("/api/caller-keys"), as: GatewayKeysResponseDTO.self)
             self.keys = res.keys
+            if let hidden = res.usageHidden {
+                self.usageHidden = hidden
+            }
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
@@ -272,7 +277,75 @@ final class GatewayViewModel {
         await loadGateway(client: client)
         await loadModels(client: client)
         await loadAccountWindows(client: client)
+        await loadMCPServers(client: client)
         await loadAgentsOff(client: client)
+    }
+
+    /// 获取可按网关密钥授权的 MCP 服务与工具清单（`GET /api/caller-keys/mcp`）。
+    func loadMCPServers(client: MagpieAPIClient) async {
+        if let res = try? await client.send(.get("/api/caller-keys/mcp"), as: GatewayMCPServersResponseDTO.self) {
+            mcpServers = res.servers
+        }
+    }
+
+    /// 设置某个网关密钥的 MCP 服务/工具访问白名单（`POST /api/caller-keys/mcp-key`）。
+    /// `mcp` 为空表示允许全部；`["-"]` 表示禁止所有 MCP；其他元素为 `"server"` 或 `"server/tool"`。
+    func setMCP(client: MagpieAPIClient, keyID: String, mcp: [String]) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct Body: Encodable {
+                var key: String
+                var mcp: [String]
+            }
+            let res: GatewayKeysResponseDTO = try await client.send(
+                .post("/api/caller-keys/mcp-key", body: Body(key: keyID, mcp: mcp)),
+                as: GatewayKeysResponseDTO.self
+            )
+            self.keys = res.keys
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    /// 读取该网关密钥可命名别名的允许模型清单（`GET /api/caller-keys/models?key=<keyID>`）。
+    func loadKeyModels(client: MagpieAPIClient, keyID: String) async -> [GatewayModelDTO] {
+        do {
+            let res: GatewayModelsResponseDTO = try await client.send(
+                .get("/api/caller-keys/models", query: [URLQueryItem(name: "key", value: keyID)]),
+                as: GatewayModelsResponseDTO.self
+            )
+            return (res.models ?? []).filter { $0.account != true && $0.key != true }
+        } catch {
+            return []
+        }
+    }
+
+    /// 设置网关密钥的模型别名映射（`POST /api/caller-keys/aliases-key`）。
+    func setAliases(client: MagpieAPIClient, keyID: String, aliases: [String: String]) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct Body: Encodable {
+                var key: String
+                var aliases: [String: String]
+            }
+            let res: GatewayKeysResponseDTO = try await client.send(
+                .post("/api/caller-keys/aliases-key", body: Body(key: keyID, aliases: aliases)),
+                as: GatewayKeysResponseDTO.self
+            )
+            self.keys = res.keys
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
     }
 
     func loadAgentsOff(client: MagpieAPIClient) async {
@@ -527,7 +600,7 @@ final class GatewayViewModel {
 
     /// 按目标顺序通过官方 `POST /api/caller-keys/move-key` 持久化网关密钥列表排序。
     func reorderKeys(client: MagpieAPIClient, orderedIDs: [String]) async -> Bool {
-        let plan = GatewayKeyOrderPlanner.moves(from: keys.map(\.id), to: orderedIDs)
+            let plan = GatewayKeyOrderPlanner.moves(from: keys.map(\.id), to: orderedIDs)
         guard !plan.isEmpty else { return true }
         isOperating = true
         errorMessage = nil
@@ -550,6 +623,22 @@ final class GatewayViewModel {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
             await load(client: client)
             return false
+        }
+    }
+
+    /// 切换网关密钥列表页是否隐藏每个 Key 的用量统计行（`POST /api/settings/gateway-key-usage`）。
+    func setUsageHidden(client: MagpieAPIClient, hidden: Bool) async {
+        struct Body: Encodable { let hidden: Bool }
+        struct Res: Decodable { let usageHidden: Bool? }
+        do {
+            let res: Res = try await client.send(
+                .post("/api/settings/gateway-key-usage", body: Body(hidden: hidden)),
+                as: Res.self
+            )
+            self.usageHidden = res.usageHidden ?? hidden
+            MagpieHaptics.light()
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
     }
 }

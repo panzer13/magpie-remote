@@ -15,6 +15,9 @@ struct AgentsView: View {
     @State private var renamingProfile: String?
     @State private var renameProfileText = ""
     @State private var showingAgentOrder = false
+    @State private var showingCLIManager = false
+    @State private var showingRemoteAgents = false
+    @State private var showingAddClaudeFolder = false
     @State private var showingServers = false
     @State private var navPath = NavigationPath()
     @State private var didPushInitialAgent = false
@@ -35,6 +38,27 @@ struct AgentsView: View {
                         .foregroundStyle(MagpieTheme.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .magpieCard()
+                    }
+
+                    // MARK: - CLI 落后更新提示条
+                    if let behind = app.state?.cliBehind, !behind.isEmpty {
+                        Button {
+                            showingCLIManager = true
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "arrow.down.circle.fill")
+                                    .foregroundStyle(MagpieTheme.amber)
+                                Text(String(localized: "检测到 CLI 版本（\(behind)）落后于服务端"))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(MagpieTheme.textPrimary)
+                                Spacer()
+                                Text(String(localized: "查看升级"))
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(MagpieTheme.accent)
+                            }
+                            .magpieCard(padding: 12)
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     // MARK: - Profiles 快照方案横滑栏（对齐原版）
@@ -67,7 +91,10 @@ struct AgentsView: View {
                                             },
                                             onDisconnectOffline: {
                                                 disconnectOffline(agent)
-                                            }
+                                            },
+                                            onAddClaudeFolder: agent.id == "claude" ? {
+                                                showingAddClaudeFolder = true
+                                            } : nil
                                         )
                                     }
                                     .matchedTransitionSource(id: agent.id, in: zoomNamespace)
@@ -112,6 +139,7 @@ struct AgentsView: View {
                 await app.refresh()
                 if let client = app.client {
                     await viewModel.loadPanels(client: client)
+                    await viewModel.loadDrifts(client: client)
                 }
             }
             .task {
@@ -156,6 +184,31 @@ struct AgentsView: View {
                             Label(String(localized: "重新扫描 Agent"), systemImage: "arrow.triangle.2.circlepath")
                         }
                         .disabled(isRescanning)
+                        Button {
+                            showingCLIManager = true
+                        } label: {
+                            Label(String(localized: "CLI 版本与安装…"), systemImage: "terminal.fill")
+                        }
+                        Button {
+                            showingRemoteAgents = true
+                        } label: {
+                            Label(String(localized: "其他电脑上的 Agent…"), systemImage: "desktopcomputer")
+                        }
+                        Button {
+                            if let client = app.client {
+                                Task { await viewModel.loadDrifts(client: client) }
+                            }
+                        } label: {
+                            Label(String(localized: "立即检查配置漂移"), systemImage: "stethoscope")
+                        }
+                        Divider()
+                        if agents.contains(where: { $0.id == "claude" }) {
+                            Button {
+                                showingAddClaudeFolder = true
+                            } label: {
+                                Label(String(localized: "添加另一个 Claude Code…"), systemImage: "folder.badge.plus")
+                            }
+                        }
                         Button {
                             showingAgentOrder = true
                         } label: {
@@ -208,6 +261,15 @@ struct AgentsView: View {
                 ) { order in
                     await arrangeAgents(order)
                 }
+            }
+            .sheet(isPresented: $showingCLIManager) {
+                AgentCLIManagerSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $showingRemoteAgents) {
+                RemoteAgentsSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $showingAddClaudeFolder) {
+                ClaudeFolderAddSheet(viewModel: viewModel)
             }
             .sheet(isPresented: $showingServers) {
                 ServerSwitcherSheet()
@@ -312,11 +374,18 @@ struct AgentsView: View {
                                     Text(winTitle)
                                         .font(.system(size: 10))
                                         .foregroundStyle(MagpieTheme.textMuted)
-                                    ProgressView(value: min(window.percentUsed, 100), total: 100)
-                                        .tint(window.percentUsed > 80 ? MagpieTheme.red : MagpieTheme.accent)
-                                    Text(String(format: "%.0f%%", window.percentUsed))
-                                        .font(.system(size: 9.5, design: .monospaced))
-                                        .foregroundStyle(MagpieTheme.textMuted)
+                                    if let walletText = window.formattedWalletBalance {
+                                        Spacer()
+                                        Text(walletText)
+                                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(MagpieTheme.green)
+                                    } else {
+                                        ProgressView(value: min(window.percentUsed, 100), total: 100)
+                                            .tint(window.percentUsed > 80 ? MagpieTheme.red : MagpieTheme.accent)
+                                        Text(String(format: "%.0f%%", window.percentUsed))
+                                            .font(.system(size: 9.5, design: .monospaced))
+                                            .foregroundStyle(MagpieTheme.textMuted)
+                                    }
                                 }
                             } else {
                                 Text(quota.user.map { "\(quota.provider) · \(MagpiePrivacyMask.maskAccount($0, isMasked: true))" } ?? quota.provider)
@@ -674,6 +743,7 @@ private struct AgentCard: View {
     var onCopyCommand: () -> Void
     var onRestart: () -> Void
     var onDisconnectOffline: () -> Void
+    var onAddClaudeFolder: (() -> Void)? = nil
 
     private var primaryModel: String {
         agent.fields.first { $0.key == "model" }?.value ?? ""
@@ -820,6 +890,11 @@ private struct AgentCard: View {
             if agent.drift?.field != nil {
                 Button(action: onReapply) {
                     Label(String(localized: "重新应用设置"), systemImage: "arrow.counterclockwise")
+                }
+            }
+            if let onAddClaudeFolder {
+                Button(action: onAddClaudeFolder) {
+                    Label(String(localized: "添加另一个 Claude Code…"), systemImage: "folder.badge.plus")
                 }
             }
             Button(action: onRestart) {

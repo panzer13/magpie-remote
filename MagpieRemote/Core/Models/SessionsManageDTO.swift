@@ -10,15 +10,21 @@ struct SessionsManageDTO: Codable, Sendable {
     var trashDir: String?
     var home: String?
     var recording: Bool?
+    var keepDays: Int?
+    var keepMB: Int?
     var recorded: Bool?
     var reads: SessionReadsDTO?
     var terminal: Bool?
+    /// 分页总数与是否仍有更多（默认 500 条起按需加载）。
+    var total: Int?
+    var more: Bool?
 }
 
 struct SessionManageAgentDTO: Codable, Sendable, Hashable, Identifiable {
     var agent: String?
     var count: Int?
     var deletable: Bool?
+    var permanent: Bool?
     var name: String?
     var icon: String?
 
@@ -37,10 +43,11 @@ struct SessionManageItemDTO: Codable, Sendable, Hashable, Identifiable {
     var messages: Int?
     var files: Int?
     var deletable: Bool?
+    var permanent: Bool?
     var via: String?
 
     enum CodingKeys: String, CodingKey {
-        case agent, id, cwd, title, start, last, size, messages, files, deletable, via
+        case agent, id, cwd, title, start, last, size, messages, files, deletable, permanent, via
     }
 
     init(from decoder: Decoder) throws {
@@ -64,6 +71,7 @@ struct SessionManageItemDTO: Codable, Sendable, Hashable, Identifiable {
         self.messages = try? c.decodeIfPresent(Int.self, forKey: .messages)
         self.files = try? c.decodeIfPresent(Int.self, forKey: .files)
         self.deletable = try? c.decodeIfPresent(Bool.self, forKey: .deletable)
+        self.permanent = try? c.decodeIfPresent(Bool.self, forKey: .permanent)
         self.via = try? c.decodeIfPresent(String.self, forKey: .via)
     }
 
@@ -169,4 +177,70 @@ struct SessionStatsDayDTO: Codable, Sendable, Hashable {
     var sessions: Int?
     var cost: Double?
     var tokens: Int64?
+}
+
+/// `GET /api/sessions/search?agent=&q=` 按 Agent 检索会话全文结果。
+struct SessionManageSearchResponseDTO: Codable, Sendable {
+    var hits: [SessionManageSearchHitDTO]
+    var unread: Bool?
+    var partial: Bool?
+
+    init(hits: [SessionManageSearchHitDTO] = [], unread: Bool? = nil, partial: Bool? = nil) {
+        self.hits = hits
+        self.unread = unread
+        self.partial = partial
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.hits = (try? c.decode([SessionManageSearchHitDTO].self, forKey: .hits)) ?? []
+        self.unread = try? c.decodeIfPresent(Bool.self, forKey: .unread)
+        self.partial = try? c.decodeIfPresent(Bool.self, forKey: .partial)
+    }
+
+    enum CodingKeys: String, CodingKey { case hits, unread, partial }
+}
+
+struct SessionManageSearchHitDTO: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var before: String?
+    var match: String?
+    var after: String?
+    var role: String?
+}
+
+/// `POST /api/sessions/codex-provider` 迁移 Codex 会话归属提供方的结果。
+struct CodexProviderMigrateResultDTO: Codable, Sendable, Hashable {
+    var moved: [CodexProviderMoveDTO]
+    var refused: [CodexProviderRefusedDTO]
+
+    init(moved: [CodexProviderMoveDTO] = [], refused: [CodexProviderRefusedDTO] = []) {
+        self.moved = moved
+        self.refused = refused
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.moved = (try? c.decode([CodexProviderMoveDTO].self, forKey: .moved)) ?? []
+        self.refused = (try? c.decode([CodexProviderRefusedDTO].self, forKey: .refused)) ?? []
+    }
+
+    enum CodingKeys: String, CodingKey { case moved, refused }
+}
+
+struct CodexProviderMoveDTO: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var from: String?
+    var to: String?
+    var files: [String]?
+    var backup: String?
+    var db: [String]?
+}
+
+struct CodexProviderRefusedDTO: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var error: String
+    var active: Bool?
+    var stuck: Bool?
+    var from: String?
 }

@@ -28,6 +28,12 @@
     "NSLocalNetworkUsageDescription" : {
       "comment" : "Permission prompt shown when the app first accesses the local network to reach a magpie gateway.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magpie Remote benötigt Zugriff auf das lokale Netzwerk, um dein magpie-Gateway zu erreichen und deine Modelle und Konten zu verwalten."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",

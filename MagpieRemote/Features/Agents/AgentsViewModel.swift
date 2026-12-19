@@ -14,6 +14,11 @@ final class AgentsViewModel {
     var modelSpeeds: [String: ModelSpeedDTO] = [:]
     var modelLoads = ModelLoadsSnapshot()
     var isLoadingPanels = false
+    var clis: [String: AgentCLIDTO] = [:]
+    var clisPending = false
+    var isLoadingCLIs = false
+    var installs: [AgentInstallDTO] = []
+    var drifts: [String: AgentDriftDetailDTO] = [:]
 
     /// 为某 Agent 的某字段选值（核心「选模型」动作），成功后应用返回的最新 state。
     func pick(
@@ -214,6 +219,170 @@ final class AgentsViewModel {
         }
     }
 
+    // MARK: - 上游 Agent CLI / 安装 / 漂移 / 预览 / 仅本机
+
+    func loadCLIs(client: MagpieAPIClient) async {
+        isLoadingCLIs = true
+        defer { isLoadingCLIs = false }
+        do {
+            let res: AgentCLIsResponseDTO = try await client.send(
+                .get("/api/agents/cli"),
+                as: AgentCLIsResponseDTO.self,
+                timeout: 20
+            )
+            clis = res.agents
+            clisPending = res.pending
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func updateCLI(client: MagpieAPIClient, id: String) async -> AgentCLIDTO? {
+        saveError = nil
+        do {
+            let updated: AgentCLIDTO = try await client.send(
+                .post("/api/agents/cli/\(id)"),
+                as: AgentCLIDTO.self,
+                timeout: 180
+            )
+            clis[id] = updated
+            return updated
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    func loadInstalls(client: MagpieAPIClient) async {
+        if let list = try? await client.send(.get("/api/agents/install"), as: [AgentInstallDTO].self, timeout: 15) {
+            installs = list
+        }
+    }
+
+    func loadDrifts(client: MagpieAPIClient) async {
+        if let map = try? await client.send(.get("/api/drift"), as: [String: AgentDriftDetailDTO].self, timeout: 15) {
+            drifts = map
+        }
+    }
+
+    func fetchDisconnectPreview(client: MagpieAPIClient, id: String) async -> AgentDisconnectPreviewDTO {
+        do {
+            return try await client.send(
+                .get("/api/agents/preview/\(id)"),
+                as: AgentDisconnectPreviewDTO.self,
+                timeout: 30
+            )
+        } catch {
+            return AgentDisconnectPreviewDTO(
+                changes: [],
+                error: (error as? APIError)?.errorDescription ?? error.localizedDescription
+            )
+        }
+    }
+
+    /// 将指定 Agent 的选型锁定在本机，不参与云同步（`POST /api/agents/here`）。
+    func setAgentHere(client: MagpieAPIClient, app: AppModel, agentID: String, on: Bool) async -> Bool {
+        isSaving = true
+        saveError = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let Agent: String
+                let On: Bool
+            }
+            let updated: SettingsDTO = try await client.send(
+                .post("/api/agents/here", body: Body(Agent: agentID, On: on)),
+                as: SettingsDTO.self
+            )
+            app.syncSettings(updated)
+            MagpieHaptics.light()
+            return true
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    /// 显式离线写入原生 Agent 的待生效模型设置（`POST /api/agents/stage/{id}`）。
+    func stageModel(
+        client: MagpieAPIClient,
+        app: AppModel,
+        agentID: String,
+        field: String,
+        value: String
+    ) async -> Bool {
+        isSaving = true
+        saveError = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let Field: String
+                let Value: String
+            }
+            let newState: StateDTO = try await client.send(
+                .post("/api/agents/stage/\(agentID)", body: Body(Field: field, Value: value)),
+                as: StateDTO.self
+            )
+            app.apply(newState)
+            return true
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    /// 切换或遗忘 Agent 桌面端自带登录账号（`POST /api/agents/signin/{id}`）。
+    func appSignIn(
+        client: MagpieAPIClient,
+        app: AppModel,
+        agentID: String,
+        action: String,
+        uid: String
+    ) async -> Bool {
+        isSaving = true
+        saveError = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let Action: String
+                let UID: String
+            }
+            let newState: StateDTO = try await client.send(
+                .post("/api/agents/signin/\(agentID)", body: Body(Action: action, UID: uid)),
+                as: StateDTO.self
+            )
+            app.apply(newState)
+            return true
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    /// 创建另一个独立配置目录的 Claude Code（`~/.claude-<name>`，`POST /api/agents/claude-folder`）。
+    func createClaudeFolder(
+        client: MagpieAPIClient,
+        app: AppModel,
+        name: String
+    ) async -> String? {
+        isSaving = true
+        saveError = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable { let Name: String }
+            let newState: StateDTO = try await client.send(
+                .post("/api/agents/claude-folder", body: Body(Name: name)),
+                as: StateDTO.self
+            )
+            app.apply(newState)
+            MagpieHaptics.success()
+            return newState.added ?? "claude#\(name)"
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
     private func stateAction(client: MagpieAPIClient, path: String) async -> Bool {
         do {
             _ = try await client.sendData(Endpoint.post(path))
@@ -222,5 +391,48 @@ final class AgentsViewModel {
             saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
             return false
         }
+    }
+
+    /// 获取近 30 天来自其他电脑的远程 Agent 与上报设备（`GET /api/agents/remote`）。
+    func loadRemoteAgents(client: MagpieAPIClient) async -> RemoteAgentsResponseDTO? {
+        do {
+            return try await client.send(.get("/api/agents/remote"), as: RemoteAgentsResponseDTO.self, timeout: 20)
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    /// 获取当前正在运行的 CLI 更新命令、输出行与耗时（`GET /api/agents/cli/running`）。
+    func loadRunningCLIUpdates(client: MagpieAPIClient) async -> [String: AgentCLIUpdateRunDTO] {
+        (try? await client.send(.get("/api/agents/cli/running"), as: [String: AgentCLIUpdateRunDTO].self, timeout: 10)) ?? [:]
+    }
+}
+
+/// 校验新增 Claude Code 独立目录名称（对齐上游 `internal/agent/claude_dirs.go`）。
+enum ClaudeFolderValidator {
+    static let reserved: Set<String> = ["default", "launch", "magpie-desktop"]
+
+    static func normalized(_ raw: String) -> String {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    static func validationError(for raw: String) -> String? {
+        let name = normalized(raw)
+        if name.isEmpty { return nil }
+        if reserved.contains(name) {
+            return String(localized: "该名称已被保留，请换一个名称。")
+        }
+        let range = NSRange(name.startIndex..<name.endIndex, in: name)
+        guard let regex = try? NSRegularExpression(pattern: "^[a-z0-9][a-z0-9_-]{0,31}$"),
+              regex.firstMatch(in: name, range: range) != nil else {
+            return String(localized: "仅支持小写字母、数字、- 和 _，须以字母或数字开头（最多 32 位）。")
+        }
+        return nil
+    }
+
+    static func isValid(_ raw: String) -> Bool {
+        let name = normalized(raw)
+        return !name.isEmpty && validationError(for: name) == nil
     }
 }

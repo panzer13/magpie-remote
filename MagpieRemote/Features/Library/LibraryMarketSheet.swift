@@ -10,12 +10,14 @@ struct LibraryMarketSheet: View {
 
     @State private var kind = "skills"
     @State private var searchText = ""
+    @State private var installTargetDir = ""
     @State private var installingID: String?
     @State private var serverFormItem: LibraryMarketItemDTO?
     @State private var errorMessage: String?
     @State private var primed = false
 
     private var items: [LibraryMarketItemDTO] { viewModel.marketItems }
+    private var projects: [LibraryProjectDTO] { viewModel.library?.projects ?? [] }
 
     var body: some View {
         NavigationStack {
@@ -64,6 +66,36 @@ struct LibraryMarketSheet: View {
                 )
                 .padding(.horizontal, 16)
                 .padding(.bottom, 10)
+
+                if kind == "skills", !projects.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: "folder")
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.accent)
+                        Text(String(localized: "安装到"))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(MagpieTheme.textSecondary)
+                        Spacer()
+                        Picker(String(localized: "安装到"), selection: $installTargetDir) {
+                            Text(String(localized: "全部 Agent（用户级）")).tag("")
+                            ForEach(projects) { project in
+                                Text(project.displayName).tag(project.dir)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .tint(MagpieTheme.accent)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(MagpieTheme.card.opacity(0.65), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .stroke(MagpieTheme.borderSubtle, lineWidth: 0.8)
+                    )
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+                }
 
                 if let error = viewModel.marketError ?? errorMessage {
                     Text(error)
@@ -226,7 +258,16 @@ struct LibraryMarketSheet: View {
         let agents = viewModel.activeAgents.map(\.id)
         let ok: Bool
         if kind == "skills" {
-            ok = await viewModel.installMarketSkill(client: client, item: item, agents: agents)
+            let targetDir = installTargetDir.trimmingCharacters(in: .whitespacesAndNewlines)
+            let skillAgents = targetDir.isEmpty
+                ? agents
+                : viewModel.projectSkillAgents.map(\.id)
+            ok = await viewModel.installMarketSkill(
+                client: client,
+                item: item,
+                agents: skillAgents,
+                dir: targetDir.isEmpty ? nil : targetDir
+            )
         } else if kind == "claude" {
             ok = await viewModel.installMarketClaudePlugin(client: client, item: item, agents: agents)
         } else {

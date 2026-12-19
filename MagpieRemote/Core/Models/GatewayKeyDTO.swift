@@ -8,6 +8,7 @@ struct GatewayKeyDTO: Codable, Sendable, Identifiable, Hashable {
     var off: Bool?
     var admin: String?
     var models: [String]?
+    var aliases: [String: String]?
     var accounts: [String]?
     var mcp: [String]?
     var readOnly: Bool?
@@ -16,9 +17,11 @@ struct GatewayKeyDTO: Codable, Sendable, Identifiable, Hashable {
     var quotas: Bool?
     var issues: Bool?
     var maxConcurrency: Int?
+    var noQueue: Bool?
     var serviceTier: String?
     var redact: String?
     var memory: Bool?
+    var library: String?
     var routing: String?
     var expires: String?
     var limit: GatewayLimitDTO?
@@ -27,6 +30,8 @@ struct GatewayKeyDTO: Codable, Sendable, Identifiable, Hashable {
     var used: GatewayLimitUsageDTO?
     /// 每个限额的已用量，顺序与 `limits` 一致。
     var usedAll: [GatewayLimitUsageDTO]?
+    /// 密钥累计开销统计（`budget.Spending`）。
+    var spend: GatewayKeySpendDTO?
 
     var displayName: String {
         if let name, !name.isEmpty { return name }
@@ -213,14 +218,16 @@ struct GatewayKeysResponseDTO: Codable, Sendable {
     var keys: [GatewayKeyDTO]
     var secret: String?
     var accountNames: [String: String]?
+    var usageHidden: Bool?
 
-    enum CodingKeys: String, CodingKey { case keys, secret, accountNames }
+    enum CodingKeys: String, CodingKey { case keys, secret, accountNames, usageHidden }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.keys = (try? c.decode([GatewayKeyDTO].self, forKey: .keys)) ?? []
         self.secret = try? c.decodeIfPresent(String.self, forKey: .secret)
         self.accountNames = try? c.decodeIfPresent([String: String].self, forKey: .accountNames)
+        self.usageHidden = try? c.decodeIfPresent(Bool.self, forKey: .usageHidden)
     }
 }
 
@@ -400,4 +407,61 @@ struct GatewayAccountWindowDTO: Codable, Sendable, Identifiable, Hashable {
         let head = (provider?.isEmpty == false) ? "\(provider!) · \(who)" : who
         return "\(head) (\(window))"
     }
+}
+
+/// 网关密钥累计花费统计（`budget.Spending`）。
+struct GatewayKeySpendDTO: Codable, Sendable, Hashable {
+    var today: GatewaySpendBucketDTO?
+    var month: GatewaySpendBucketDTO?
+    var total: GatewaySpendBucketDTO?
+}
+
+struct GatewaySpendBucketDTO: Codable, Sendable, Hashable {
+    var calls: Int?
+    var tokens: Int64?
+    var cost: Double?
+    var unpriced: Int?
+}
+
+/// `GET /api/caller-keys/mcp` 响应体：密钥可被限制的 MCP 服务与工具清单。
+struct GatewayMCPServersResponseDTO: Codable, Sendable {
+    var servers: [GatewayMCPServerDTO]
+
+    init(servers: [GatewayMCPServerDTO] = []) {
+        self.servers = servers
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.servers = (try? c.decode([GatewayMCPServerDTO].self, forKey: .servers)) ?? []
+    }
+
+    enum CodingKeys: String, CodingKey { case servers }
+}
+
+struct GatewayMCPServerDTO: Codable, Sendable, Identifiable, Hashable {
+    var name: String
+    var title: String?
+    var tools: [String]
+    var own: Bool?
+
+    var id: String { name }
+    var displayName: String { (title?.isEmpty == false ? title! : name) }
+
+    init(name: String, title: String? = nil, tools: [String] = [], own: Bool? = nil) {
+        self.name = name
+        self.title = title
+        self.tools = tools
+        self.own = own
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = (try? c.decode(String.self, forKey: .name)) ?? ""
+        self.title = try? c.decodeIfPresent(String.self, forKey: .title)
+        self.tools = (try? c.decode([String].self, forKey: .tools)) ?? []
+        self.own = try? c.decodeIfPresent(Bool.self, forKey: .own)
+    }
+
+    enum CodingKeys: String, CodingKey { case name, title, tools, own }
 }

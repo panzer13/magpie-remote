@@ -16,6 +16,10 @@ struct GroupDetailView: View {
 
     @State private var trackedGroupID: String?
     @State private var showingEdit = false
+    @State private var showingSmartEdit = false
+    @State private var showingReplay = false
+    @State private var showingHistory = false
+    @State private var showingProof = false
     @State private var showingReorder = false
     @State private var showingShare = false
     @State private var showingDelete = false
@@ -80,6 +84,26 @@ struct GroupDetailView: View {
                         showingEdit = true
                     } label: {
                         Label(String(localized: "编辑组…"), systemImage: "pencil")
+                    }
+                    Button {
+                        showingSmartEdit = true
+                    } label: {
+                        Label(String(localized: "AI 智能编辑…"), systemImage: "wand.and.stars")
+                    }
+                    Button {
+                        showingReplay = true
+                    } label: {
+                        Label(String(localized: "在近期请求上试跑…"), systemImage: "play.circle")
+                    }
+                    Button {
+                        showingHistory = true
+                    } label: {
+                        Label(String(localized: "版本历史…"), systemImage: "clock.arrow.circlepath")
+                    }
+                    Button {
+                        showingProof = true
+                    } label: {
+                        Label(String(localized: "节省明细分账…"), systemImage: "doc.text.magnifyingglass")
                     }
                     if (group?.memberCount ?? 0) >= 2 {
                         Button {
@@ -166,6 +190,30 @@ struct GroupDetailView: View {
                     .environment(activeVM)
             }
         }
+        .sheet(isPresented: $showingSmartEdit) {
+            if let group {
+                GroupSmartDraftSheet(editing: group, viewModel: activeVM)
+            }
+        }
+        .sheet(isPresented: $showingReplay) {
+            if let group {
+                GroupReplaySheet(group: group, viewModel: activeVM)
+            }
+        }
+        .sheet(isPresented: $showingHistory) {
+            if let group {
+                GroupHistorySheet(group: group, viewModel: activeVM)
+            }
+        }
+        .sheet(isPresented: $showingProof) {
+            if let group {
+                RoutingSavingsProofSheet(
+                    groupID: group.id,
+                    period: activeVM.savingsPeriod,
+                    viewModel: activeVM
+                )
+            }
+        }
         .alert(String(localized: "删除这个路由组？"), isPresented: $showingDelete) {
             Button(String(localized: "删除"), role: .destructive) {
                 guard let client = app.client, let group else { return }
@@ -212,11 +260,24 @@ struct GroupDetailView: View {
                         if group.ready == true {
                             MagpieStatusChip(text: String(localized: "就绪"), color: MagpieTheme.green)
                         }
+                        if group.speed == "priority" {
+                            MagpieStatusChip(text: "Fast", color: MagpieTheme.cyan)
+                        } else if group.speed == "ultrafast" {
+                            MagpieStatusChip(text: "Ultrafast", color: MagpieTheme.purple)
+                        }
+                        if group.affinity == "strict" && group.noReroute == true {
+                            MagpieStatusChip(text: String(localized: "失联拒绝"), color: MagpieTheme.amber)
+                        }
                     }
 
-                    Text(group.ref)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(MagpieTheme.textMuted)
+                    HStack(spacing: 6) {
+                        Text(group.ref)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(MagpieTheme.textMuted)
+                        if let listed = group.listedAs, !listed.isEmpty, listed != group.id {
+                            MagpieStatusChip(text: String(localized: "ID: \(group.id)"), color: MagpieTheme.purple)
+                        }
+                    }
 
                     if let from = activeVM.fromLinks[group.id] {
                         Text(String(localized: "导入自：\(from.title ?? from.id) (v\(from.version))"))
@@ -331,6 +392,11 @@ struct GroupDetailView: View {
                         .font(.system(size: 9))
                     Text(String(localized: "对话保持：\(affinityLabel(affinity))"))
                         .font(.caption2)
+                    if affinity == "strict" && group.noReroute == true {
+                        Text(String(localized: "· 原账号失联时拒绝继续"))
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.amber)
+                    }
                 }
                 .foregroundStyle(MagpieTheme.textMuted)
             }

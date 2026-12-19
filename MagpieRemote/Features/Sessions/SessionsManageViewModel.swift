@@ -9,6 +9,14 @@ final class SessionsManageViewModel {
     var selectedAgent: String?
     var relocationPreview: ClaudeRelocationResultDTO?
     var relocationCompleted: ClaudeRelocationResultDTO?
+    var searchHits: [SessionManageSearchHitDTO] = []
+    var searchUnread = false
+    var searchOnlyTyped = false
+    var isSearching = false
+    var pageSize = 500
+    var hasMore: Bool { data?.more == true }
+    var totalCount: Int { data?.total ?? sessions.count }
+    var codexMigrateResult: CodexProviderMigrateResultDTO?
     var isLoading = false
     var isSaving = false
     var errorMessage: String?
@@ -19,21 +27,37 @@ final class SessionsManageViewModel {
     var recording: Bool { data?.recording ?? false }
     var reads: SessionReadsDTO? { data?.reads }
 
-    func load(client: MagpieAPIClient, agent: String? = nil) async {
+    func load(client: MagpieAPIClient, agent: String? = nil, offset: Int = 0, append: Bool = false) async {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
         let target = agent ?? selectedAgent ?? agents.first?.agent
         selectedAgent = target
-        var path = "/api/sessions/manage"
-        if let target, let encoded = target.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
-            path += "?agent=\(encoded)"
+        var query: [URLQueryItem] = [
+            URLQueryItem(name: "limit", value: "\(pageSize)"),
+            URLQueryItem(name: "offset", value: "\(offset)")
+        ]
+        if let target {
+            query.append(URLQueryItem(name: "agent", value: target))
         }
         do {
-            data = try await client.send(.get(path), as: SessionsManageDTO.self)
+            let res = try await client.send(.get("/api/sessions/manage", query: query), as: SessionsManageDTO.self)
+            if append, var existing = data {
+                existing.sessions = (existing.sessions ?? []) + (res.sessions ?? [])
+                existing.total = res.total
+                existing.more = res.more
+                data = existing
+            } else {
+                data = res
+            }
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
+    }
+
+    func loadMore(client: MagpieAPIClient) async {
+        guard hasMore, !isLoading else { return }
+        await load(client: client, agent: selectedAgent, offset: sessions.count, append: true)
     }
 
     func setRecording(client: MagpieAPIClient, on: Bool) async {
@@ -96,6 +120,62 @@ final class SessionsManageViewModel {
             } else {
                 relocationCompleted = res
                 relocationPreview = nil
+                MagpieHaptics.success()
+            }
+            return res
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    /// 按当前选中的 Agent 在服务端搜索会话内容（`GET /api/sessions/search`，可选 `only=typed` 仅搜用户输入）。
+    func searchSessions(client: MagpieAPIClient, agent: String, query: String, onlyTyped: Bool? = nil) async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !agent.isEmpty, q.count >= 2 else {
+            searchHits = []
+            searchUnread = false
+            return
+        }
+        isSearching = true
+        defer { isSearching = false }
+        do {
+            var items = [
+                URLQueryItem(name: "agent", value: agent),
+                URLQueryItem(name: "q", value: q)
+            ]
+            if onlyTyped ?? searchOnlyTyped {
+                items.append(URLQueryItem(name: "only", value: "typed"))
+            }
+            let res: SessionManageSearchResponseDTO = try await client.send(
+                .get("/api/sessions/search", query: items),
+                as: SessionManageSearchResponseDTO.self,
+                timeout: 30
+            )
+            searchHits = res.hits
+            searchUnread = res.unread == true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    /// 迁移 Codex 会话记录的提供方归属（`POST /api/sessions/codex-provider`）。
+    func migrateCodexProvider(client: MagpieAPIClient, ids: [String], to targetProvider: String) async -> CodexProviderMigrateResultDTO? {
+        guard !ids.isEmpty else { return nil }
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Move: Encodable { let id: String; let to: String }
+            struct Body: Encodable { let moves: [Move] }
+            let moves = ids.map { Move(id: $0, to: targetProvider) }
+            let res: CodexProviderMigrateResultDTO = try await client.send(
+                .post("/api/sessions/codex-provider", body: Body(moves: moves)),
+                as: CodexProviderMigrateResultDTO.self,
+                timeout: 60
+            )
+            codexMigrateResult = res
+            if !res.moved.isEmpty {
                 MagpieHaptics.success()
             }
             return res

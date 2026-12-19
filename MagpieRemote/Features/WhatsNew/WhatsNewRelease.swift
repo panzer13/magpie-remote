@@ -122,6 +122,144 @@ enum WhatsNewCatalog {
     static func allReleases() -> [WhatsNewRelease] {
         [
             WhatsNewRelease(
+                version: "0.5.0",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.5.0")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.5.0-privacy-ocr-security",
+                        symbolName: "shield.checkered",
+                        accentColor: .green,
+                        title: String(localized: "隐私与安全升级、本地 OCR 与插件扫描"),
+                        summary: String(localized: "同步上游「隐私与安全」分区：支持图片文字脱敏、PP-OCR 本地阅读器管理、无法读取时拦截、插件与技能安全检查开关，以及脱敏词表/白名单导出。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.5.0-usage-recap-spendcaps",
+                        symbolName: "calendar.badge.clock",
+                        accentColor: .indigo,
+                        title: String(localized: "年度回顾、花费上限卡片与 Fast 闪电标"),
+                        summary: String(localized: "新增年度用量回顾（Recap）与 API Key/提供商花费上限进度卡；概览支持切换包含本地 Agent 会话（via=all），请求账本展示 Fast/Ultrafast 加速标记与上游状态码明细。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.5.0-providers-served-retry",
+                        symbolName: "checkmark.seal.fill",
+                        accentColor: .teal,
+                        title: String(localized: "账号实际应答检测与精细重试控制"),
+                        summary: String(localized: "支持订阅账号实际返回模型统计与主动探测（served/check），新增超出并发不排队、图片长边上限、限流休眠上限、禁用原地重试、重试状态码与流式保活等待配置。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.5.0-agents-sessions-gateway",
+                        symbolName: "desktopcomputer",
+                        accentColor: .orange,
+                        title: String(localized: "远程 Agent 视图、会话分页与网关开关"),
+                        summary: String(localized: "新增「其他电脑上的 Agent」上报设备与 CLI 实时更新状态；会话管理支持分页加载与仅搜用户输入；网关密钥支持隐藏用量行并展示 LIBRARY 与 NO QUEUE 标记。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.5.0-i18n-ram-icons",
+                        symbolName: "globe",
+                        accentColor: .purple,
+                        title: String(localized: "六语本地化、内存诊断与新品牌图标"),
+                        summary: String(localized: "新增德语（Deutsch）全量界面本地化，服务端语言选择支持韩语与德语；关于页新增服务端内存占用明细（/api/ram），并补齐 deeptutor-color 与 nextai-translator 矢量图标。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
+                version: "0.4.0",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.4.0")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.4.0-providers-smart-controls",
+                        symbolName: "wand.and.stars",
+                        accentColor: .indigo,
+                        title: String(localized: "供应商正则分组、定时停用与多密钥测试"),
+                        summary: String(localized: "支持按正则表达式自动归类供应商并保留手动移出，新增定时停用自动恢复、添加前预测试模型与多密钥逐一排查。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.4.0-providers-quota-balance",
+                        symbolName: "gauge.with.dots.needle.67percent",
+                        accentColor: .green,
+                        title: String(localized: "小数配额上限、Claude 独立账号与手动余额"),
+                        summary: String(localized: "账号与窗口上限支持 0.1%–99.9% 精细控制；支持 Claude 账号与本机隔离、密钥手动余额自动扣减、余额查询覆盖与 DeepSeek 原生网页抓取。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.4.0-agents-groups-pricing",
+                        symbolName: "square.stack.3d.up.fill",
+                        accentColor: .teal,
+                        title: String(localized: "多目录 Claude Code、路由组对外 ID 与参考价计价"),
+                        summary: String(localized: "支持一键创建独立 ~/.claude-* 实例与字段说明提示，路由组可自定义对外展示 ID（Listed as），模型定价支持按已知模型参考价计费。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.4.0-settings-backup-context",
+                        symbolName: "externaldrive.badge.checkmark",
+                        accentColor: .orange,
+                        title: String(localized: "长对话三态窗口与单机订阅登录迁移"),
+                        summary: String(localized: "全局及按 Agent 支持按阈值压缩、默认窗口与完整窗口三态切换；备份导出可选迁出单机订阅令牌并在导入导出时清晰提示。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.4.0-library-usage-parity",
+                        symbolName: "folder.badge.gearshape",
+                        accentColor: .purple,
+                        title: String(localized: "项目级技能管理、Hook 分发纳管与用量预警"),
+                        summary: String(localized: "技能市场支持直接安装到指定项目并按项目配置，纳管 Hook 时可同步分发至其他兼容 Agent；用量页新增纯钱包额度显示、低缓存命中标红与调用方重命名。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
+                version: "0.3.0",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.3.0")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.3.0-masking-redesign",
+                        symbolName: "shield.lefthalf.filled",
+                        accentColor: .pink,
+                        title: String(localized: "焕新脱敏总览与五步链路追踪"),
+                        summary: String(localized: "复刻官方「没让厂商看到的」流向筛选图与 7/30 天柱状图，新增按请求/按值双模式、Facet 筛选与五步脱敏详情。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.3.0-plugins-redesign",
+                        symbolName: "puzzlepiece.extension.fill",
+                        accentColor: .indigo,
+                        title: String(localized: "全新插件商店与运行环境管理"),
+                        summary: String(localized: "收束为商店、已安装与内置三段式体验，引入本周精选榜单、分类排序、插件详情卡与变更日志，支持内置模块与插件页面管理。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.3.0-upstream-parity",
+                        symbolName: "arrow.triangle.2.circlepath",
+                        accentColor: .teal,
+                        title: String(localized: "完整同步上游 magpie 最新能力"),
+                        summary: String(localized: "同步路由组 AI 草稿与故障预演、智能体 CLI 检查与断开预览、备份与跨机同步、技能安全扫描、记忆夜间整理与网关 MCP 过滤。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.3.0-about-redesign",
+                        symbolName: "info.circle.fill",
+                        accentColor: .blue,
+                        title: String(localized: "重构关于页与一键连接诊断"),
+                        summary: String(localized: "采用原生分组与核心能力矩阵，实时展示客户端与服务端版本，支持一键复制诊断信息用于反馈问题。"),
+                        platform: .mobile
+                    ),
+                    WhatsNewFeature(
+                        id: "0.3.0-icons-i18n",
+                        symbolName: "globe",
+                        accentColor: .green,
+                        title: String(localized: "五语本地化与暗色品牌图标升级"),
+                        summary: String(localized: "完整覆盖简中、繁中、英文、日文与韩文，补齐上游品牌矢量图标并优化暗色模式下的单色图标显示。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
                 version: "0.2.9",
                 releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.2.9")!,
                 features: [

@@ -33,6 +33,11 @@ struct AddProviderView: View {
     @State private var testError: String?
     @State private var isFetchingModels = false
     @State private var fetchedModels: [ProviderListedModelDTO] = []
+    @State private var selectedPreviewModels: Set<String> = []
+    @State private var manualTestModels = ""
+    @State private var isTestingModels = false
+    @State private var modelTestResults: [ProviderTestResultDTO] = []
+    @State private var modelTestError: String?
     @State private var fetchedEmbedCount = 0
     @State private var fetchedRerankCount = 0
     @State private var fetchedLegacyRetrievalCount = 0
@@ -456,6 +461,9 @@ struct AddProviderView: View {
                     detections = []
                     testError = nil
                     fetchedModels = []
+                    selectedPreviewModels = []
+                    modelTestResults = []
+                    modelTestError = nil
                     fetchError = nil
                 }
                 .font(.caption.weight(.medium))
@@ -625,14 +633,14 @@ struct AddProviderView: View {
             }
             .magpieCard()
 
-            // 保存前获取厂商模型目录（官方 Add 的 Fetch models）
+            // 保存前获取厂商模型目录与测试模型（官方 Add 的 Fetch models + Test models，7ff37c41）
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
+                HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "获取模型列表"))
+                        Text(String(localized: "获取与测试模型"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(MagpieTheme.textPrimary)
-                        Text(String(localized: "用当前填写的 Key 与端点向厂商拉取目录，不保存任何配置"))
+                        Text(String(localized: "保存前直接拉取模型目录并发送最小测试请求，不写入任何配置"))
                             .font(.caption2)
                             .foregroundStyle(MagpieTheme.textMuted)
                     }
@@ -648,6 +656,28 @@ struct AddProviderView: View {
                     }
                     .buttonStyle(MagpiePrimaryButtonStyle(tint: MagpieTheme.purple))
                     .disabled(isFetchingModels || !canTest)
+
+                    Button {
+                        testModelsBeforeSave()
+                    } label: {
+                        if isTestingModels {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Text(String(localized: "测试模型"))
+                        }
+                    }
+                    .buttonStyle(MagpiePrimaryButtonStyle(tint: MagpieTheme.green))
+                    .disabled(isTestingModels || !canTest)
+                }
+
+                if isCustom {
+                    TextField(String(localized: "手动指定要测试的模型 ID（逗号分隔，可选）"), text: $manualTestModels)
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .padding(9)
+                        .background(MagpieTheme.cardSecondary)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
 
                 if let fetchError {
@@ -677,10 +707,111 @@ struct AddProviderView: View {
                             .foregroundStyle(MagpieTheme.textMuted)
                     }
                     if !fetchedModels.isEmpty {
-                        Text(fetchedModels.prefix(16).map(\.displayName).joined(separator: " · "))
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(MagpieTheme.textSecondary)
-                            .lineLimit(4)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(fetchedModels.prefix(24)) { item in
+                                    let picked = selectedPreviewModels.contains(item.id)
+                                    let result = modelTestResults.first(where: { $0.model == item.id })
+                                    Button {
+                                        if picked {
+                                            selectedPreviewModels.remove(item.id)
+                                        } else {
+                                            selectedPreviewModels.insert(item.id)
+                                        }
+                                        MagpieHaptics.light()
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            if let result {
+                                                Circle()
+                                                    .fill(result.succeeded ? MagpieTheme.green : MagpieTheme.red)
+                                                    .frame(width: 6, height: 6)
+                                            }
+                                            Text(item.displayName)
+                                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                                .lineLimit(1)
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 5)
+                                        .background(picked ? MagpieTheme.accentSoft : MagpieTheme.pill, in: Capsule())
+                                        .foregroundStyle(picked ? MagpieTheme.accent : MagpieTheme.textSecondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .contextMenu {
+                                        Button {
+                                            testModelsBeforeSave(only: [item.id])
+                                        } label: {
+                                            Label(String(localized: "测试此模型"), systemImage: "bolt.fill")
+                                        }
+                                        Button {
+                                            UIPasteboard.general.string = item.id
+                                            MagpieHaptics.success()
+                                        } label: {
+                                            Label(String(localized: "复制模型 ID"), systemImage: "doc.on.doc")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if let modelTestError {
+                    Text(modelTestError)
+                        .font(.caption)
+                        .foregroundStyle(MagpieTheme.red)
+                        .textSelection(.enabled)
+                }
+
+                if !modelTestResults.isEmpty {
+                    let okCount = modelTestResults.filter(\.succeeded).count
+                    HStack(spacing: 6) {
+                        Image(systemName: okCount == modelTestResults.count ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(okCount == modelTestResults.count ? MagpieTheme.green : MagpieTheme.amber)
+                        Text(String(localized: "测试结果：\(okCount)/\(modelTestResults.count) 通过"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(MagpieTheme.textPrimary)
+                        Spacer()
+                    }
+                    VStack(spacing: 6) {
+                        ForEach(Array(modelTestResults.enumerated()), id: \.offset) { _, res in
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: res.succeeded ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(res.succeeded ? MagpieTheme.green : MagpieTheme.red)
+                                    Text(res.model ?? res.protocolLabel)
+                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(MagpieTheme.textPrimary)
+                                        .lineLimit(1)
+                                    Spacer()
+                                    if res.succeeded, let ms = res.ms {
+                                        Text("\(ms)ms")
+                                            .font(.system(size: 10, design: .monospaced))
+                                            .foregroundStyle(MagpieTheme.green)
+                                    } else if let st = res.status, st > 0 {
+                                        Text("HTTP \(st)")
+                                            .font(.system(size: 10, design: .monospaced))
+                                            .foregroundStyle(MagpieTheme.red)
+                                    }
+                                }
+                                if let err = res.error, !err.isEmpty {
+                                    Text(err)
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(MagpieTheme.red)
+                                        .lineLimit(2)
+                                }
+                                if isCustom, let v1 = res.v1, !v1.isEmpty {
+                                    Button(String(localized: "改用 \(v1)")) {
+                                        customHost = v1
+                                    }
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(MagpieTheme.accent)
+                                }
+                            }
+                            .padding(8)
+                            .background(MagpieTheme.cardSecondary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
                     }
                 }
             }
@@ -842,6 +973,10 @@ struct AddProviderView: View {
         vertexProject = ""
         vertexLocation = "global"
         fetchedModels = []
+        selectedPreviewModels = []
+        manualTestModels = ""
+        modelTestResults = []
+        modelTestError = nil
         fetchError = nil
     }
 
@@ -860,6 +995,10 @@ struct AddProviderView: View {
         vertexProject = ""
         vertexLocation = "global"
         fetchedModels = []
+        selectedPreviewModels = []
+        manualTestModels = ""
+        modelTestResults = []
+        modelTestError = nil
         fetchError = nil
     }
 
@@ -1032,6 +1171,7 @@ struct AddProviderView: View {
             defer { isFetchingModels = false }
             if let response = await viewModel.previewModels(client: client, request: buildSaveRequest(isNew: true)) {
                 fetchedModels = response.models ?? []
+                selectedPreviewModels = Set(fetchedModels.prefix(5).map(\.id))
                 fetchedEmbedCount = response.embedIds?.count ?? 0
                 fetchedRerankCount = response.rerankIds?.count ?? 0
                 fetchedLegacyRetrievalCount = response.retrieval ?? 0
@@ -1040,6 +1180,70 @@ struct AddProviderView: View {
                 }
             } else {
                 fetchError = viewModel.errorMessage ?? String(localized: "获取模型失败")
+            }
+        }
+    }
+
+    // MARK: - 保存前测试模型（POST /api/provider/test 带 new: true）
+    private func testModelsBeforeSave(only explicitModels: [String]? = nil) {
+        guard let client = app.client else { return }
+        let saveReq = buildSaveRequest(isNew: true)
+
+        let manual = manualTestModels
+            .split(whereSeparator: { $0 == "," || $0 == "\n" })
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        let targetModels: [String]?
+        if let explicitModels {
+            targetModels = explicitModels
+        } else if !manual.isEmpty {
+            targetModels = manual
+        } else if !selectedPreviewModels.isEmpty {
+            targetModels = Array(selectedPreviewModels).sorted()
+        } else if !fetchedModels.isEmpty {
+            targetModels = Array(fetchedModels.prefix(5).map(\.id))
+        } else if isCustom {
+            modelTestError = String(localized: "请先获取模型或填写要测试的模型 ID。")
+            return
+        } else {
+            // 预设支持不带 test 参数直接按预设端点测连通性
+            targetModels = nil
+        }
+
+        isTestingModels = true
+        modelTestError = nil
+        if explicitModels == nil { modelTestResults = [] }
+
+        let req = ProviderTestRequest(
+            id: "",
+            test: targetModels,
+            isNew: true,
+            name: saveReq.name,
+            preset: saveReq.preset,
+            key: saveReq.key,
+            chat: saveReq.chat,
+            responses: saveReq.responses,
+            anthropic: saveReq.anthropic,
+            gemini: saveReq.gemini,
+            baseAPI: saveReq.baseAPI
+        )
+
+        Task {
+            defer { isTestingModels = false }
+            if let res = await viewModel.testUnsavedProvider(client: client, request: req) {
+                if let explicitModels, explicitModels.count == 1, let single = res.results.first {
+                    modelTestResults.removeAll { $0.model == single.model }
+                    modelTestResults.append(single)
+                } else {
+                    modelTestResults = res.results
+                }
+                if res.results.isEmpty {
+                    modelTestError = String(localized: "未返回测试结果。")
+                } else if res.results.allSatisfy(\.succeeded) {
+                    MagpieHaptics.success()
+                }
+            } else {
+                modelTestError = viewModel.testResult ?? String(localized: "测试模型失败")
             }
         }
     }
