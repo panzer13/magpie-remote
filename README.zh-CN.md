@@ -34,7 +34,17 @@
 - **流畅跟手** — `@Observable` 单向数据流配合分层渲染，120Hz ProMotion 下长列表滚动依然稳定。
 - **安全纯净** — 零第三方依赖；Web Key 与密码保存在系统 Keychain，网络访问仅用原生 `URLSession`。
 
-## 🆕 v0.5.0 更新速览
+## 🆕 v0.6.0 更新速览
+
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.6760` → `v0.1.7217`**：
+
+- **小数权重兼容与提供商控制**：将 `accountWeights` / `weight` 升级为 `Double`（支持 `0.1` 精度，避免解码失败），新增 `streamOnly`（仅流式）、`replayReasoning`（回放推理过程）、`balanceEvery`（余额刷新间隔）与 OpenAI `decisions` 端点配置。
+- **脱敏总开关与按 Agent 覆盖**：新增全局脱敏总开关（`maskingOff`）、新建路由组默认脱敏（`redactNewGroups`）、`codexDaybreak` 策略、NFS/SMB 网络文件系统风险提示（`netfs`）、按 Agent 覆盖脱敏（`POST /api/settings/agent-redact`）与 `/api/masking/seen` 白名单筛选。
+- **插件恶意包阻断与闲置保留**：醒目展示上游 GHSA 恶意软件阻断公告与链接（`plugin.Malware`），闲置插件横幅支持一键「保留」（`batch-keep`）不再提醒。
+- **Artifacts Phase 12 与共享 ACL**：支持图标、文件夹、置顶/归档、数据库与资源占用展示/清空、复制副本、新建/导入作品、自建共享站点配置及共享权限 ACL、邀请链接与审批管理。
+- **远程路由、库扫描与新图标**：补充 Remote magpie `remote-route` / `remote-plan` 接口、Gateway 取消勾选模型标记、Library 外部技能/MCP 安全扫描与指令预览，以及 `delta`、`magnitude`、`packyapi`、`strata` 4 枚矢量图标。
+
+## v0.5.0 更新速览
 
 同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.6236` → `v0.1.6760`**：
 

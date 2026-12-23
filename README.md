@@ -34,7 +34,17 @@
 - **Smooth and responsive** — `@Observable` unidirectional data flow with layered rendering; long lists stay stable at 120Hz ProMotion.
 - **Secure and clean** — zero third-party dependencies; Web Keys and passwords live in the system Keychain, and networking uses native `URLSession`.
 
-## 🆕 What's New in v0.5.0
+## 🆕 What's New in v0.6.0
+
+Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7217`** (from `v0.1.6760`):
+
+- **Fractional Weights & Provider Controls** — Upgraded `accountWeights` / `weight` to `Double` (0.1 precision, preventing decode failures), and added `streamOnly`, `replayReasoning`, `balanceEvery`, and OpenAI `decisions` endpoint support.
+- **Privacy, Masking & Per-Agent Overrides** — Added global masking master switch (`maskingOff`), `redactNewGroups`, `codexDaybreak`, NFS/SMB `netfs` warning banner, per-agent masking policy (`POST /api/settings/agent-redact`), and `/api/masking/seen` allowlist filtering.
+- **Plugin Security** — Prominent GHSA malware blocking banner with advisory link (`plugin.Malware`) and one-tap **Keep** action (`batch-keep`) on idle plugin notices.
+- **Artifacts Phase 12 & Share ACL** — Item metadata (`icon`, `folder`, `pinned`, `archived`), DB/asset storage stats & clearing, duplicate, new artifact creation, import from share link, self-hosted share site setup, and full share access ACL / invite links / request approvals.
+- **Routing, Library & Icons** — Added Remote magpie `remote-route` & `remote-plan` helpers, Gateway `unticked` badges, Library found skill/server security checks & instruction preview, plus `delta`, `magnitude`, `packyapi`, and `strata` vector icons.
+
+## v0.5.0 Highlights
 
 Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.6760`** (from `v0.1.6236`):
 
