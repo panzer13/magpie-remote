@@ -14,6 +14,12 @@ final class WhatsNewTests: XCTestCase {
     }
 
     func testExactVersionResolutionAndNormalization() throws {
+        let v060 = try XCTUnwrap(WhatsNewCatalog.resolve(version: "v0.6.0", platform: .mobile))
+        XCTAssertEqual(v060.version, "0.6.0")
+        XCTAssertEqual(v060.displayVersion, "0.6.0")
+        XCTAssertEqual(v060.releaseNotesURL.absoluteString, "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.6.0")
+        XCTAssertEqual(v060.features.count, 5)
+
         let v050 = try XCTUnwrap(WhatsNewCatalog.resolve(version: "v0.5.0", platform: .mobile))
         XCTAssertEqual(v050.version, "0.5.0")
         XCTAssertEqual(v050.displayVersion, "0.5.0")
@@ -51,7 +57,7 @@ final class WhatsNewTests: XCTestCase {
 
     func testUnknownVersionFallsBackToLatestReleasePreservingDisplayVersion() throws {
         let resolved = try XCTUnwrap(WhatsNewCatalog.resolve(version: "0.9.0", platform: .mobile))
-        XCTAssertEqual(resolved.version, "0.5.0")
+        XCTAssertEqual(resolved.version, "0.6.0")
         XCTAssertEqual(resolved.displayVersion, "0.9.0")
         XCTAssertEqual(resolved.releaseNotesURL, WhatsNewCatalog.fallbackReleaseNotesURL)
         XCTAssertFalse(resolved.features.isEmpty)
