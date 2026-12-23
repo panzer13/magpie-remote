@@ -64,6 +64,10 @@ struct ProviderDetailView: View {
     @State private var queueLimitDraft = 0
     @State private var queueWaitDraft = 0
     @State private var noQueueDraft = false
+    @State private var streamOnlyDraft = false
+    @State private var replayReasoningDraft = false
+    @State private var balanceEveryDraft = 0
+    @State private var decisionsDraft = ""
     @State private var imageSideDraft = 0
     @State private var limitRestCapDraft = 0
     @State private var retryInPlaceOffDraft = false
@@ -2515,6 +2519,57 @@ struct ProviderDetailView: View {
 
                 rowDivider
 
+                toggleRow(
+                    String(localized: "仅流式请求（stream=only）"),
+                    subtitle: String(localized: "将非流式请求转为流式向厂商发起，兼容仅支持 SSE 的中转站"),
+                    icon: "waveform.path",
+                    tint: MagpieTheme.cyan,
+                    isOn: $streamOnlyDraft
+                )
+
+                rowDivider
+
+                toggleRow(
+                    String(localized: "回放推理过程"),
+                    subtitle: String(localized: "多轮对话时保留并回传历史 reasoning 内容"),
+                    icon: "arrow.uturn.backward.circle",
+                    tint: MagpieTheme.purple,
+                    isOn: $replayReasoningDraft
+                )
+
+                rowDivider
+
+                stepperRow(
+                    String(localized: "余额刷新间隔（分钟）"),
+                    subtitle: String(localized: "定期读取账户余额，0 表示使用默认策略"),
+                    icon: "timer",
+                    tint: MagpieTheme.green,
+                    value: $balanceEveryDraft,
+                    range: 0...1440,
+                    step: 5
+                )
+
+                if provider?.takesDecisions == true || !decisionsDraft.isEmpty {
+                    rowDivider
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(String(localized: "Decisions 端点 URL"), systemImage: "point.3.connected.trianglepath.dotted")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(MagpieTheme.textPrimary)
+                        TextField("https://api.openai.com/v1/decisions", text: $decisionsDraft)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .font(.system(size: 12.5, design: .monospaced))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(MagpieTheme.cardSecondary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                }
+
+                rowDivider
+
                 stepperRow(
                     String(localized: "图片长边上限（px）"),
                     subtitle: String(localized: "请求图片自动缩放的长边像素，0 为不限制"),
@@ -3137,6 +3192,10 @@ struct ProviderDetailView: View {
         queueLimitDraft = p.queueLimit ?? 0
         queueWaitDraft = p.queueWait ?? 0
         noQueueDraft = p.noQueue ?? false
+        streamOnlyDraft = p.streamOnly ?? false
+        replayReasoningDraft = p.replayReasoning ?? false
+        balanceEveryDraft = p.balanceEvery ?? 0
+        decisionsDraft = p.decisions ?? ""
         imageSideDraft = p.imageSide ?? 0
         limitRestCapDraft = p.limitRestCap ?? 0
         retryInPlaceOffDraft = p.retryInPlaceOff ?? false
@@ -3410,6 +3469,10 @@ struct ProviderDetailView: View {
             sessionToken: trimmedOrNil(sessionTokenDraft),
             clearAccessKey: clearAccessKeyDraft ? true : nil,
             clearSessionToken: clearSessionTokenDraft ? true : nil,
+            streamOnly: streamOnlyDraft,
+            decisions: (provider.takesDecisions == true || !decisionsDraft.isEmpty) ? decisionsDraft.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
+            balanceEvery: balanceEveryDraft > 0 ? balanceEveryDraft : 0,
+            replayReasoning: replayReasoningDraft,
             nativeFetch: provider.takesNativeFetch == true ? nativeFetchDraft : nil,
             hiddenApiModels: hasAPIModels ? Array(hiddenApiModelsDraft).sorted() : nil,
             presetBalance: hasPresetBalance ? true : nil
@@ -3803,17 +3866,17 @@ private struct ProviderModelSettingsSheet: View {
     }
 }
 
-// MARK: - 账号级设置（支持 0.1–99.9% 一位小数用量上限，9467db56 + 0b8a55b6）
+// MARK: - 账号级设置（支持 0.1–99.9% 一位小数用量上限与 0.1 精度权重）
 private struct ProviderAccountSettingsSheet: View {
     let account: String
     let cap: Double
-    let weight: Int
+    let weight: Double
     let concurrency: Int
-    let onSave: (Double, Int, Int) async -> Bool
+    let onSave: (Double, Double, Int) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var capText = ""
-    @State private var weightDraft = 0
+    @State private var weightText = ""
     @State private var concurrencyDraft = 0
     @State private var working = false
     @State private var errorMessage: String?
@@ -3862,8 +3925,14 @@ private struct ProviderAccountSettingsSheet: View {
                         }
                     }
 
-                    Stepper(value: $weightDraft, in: 0...100) {
-                        Text(String(localized: "路由权重：\(weightDraft == 0 ? String(localized: "默认") : "\(weightDraft)")"))
+                    HStack {
+                        Text(String(localized: "路由权重"))
+                        Spacer()
+                        TextField(String(localized: "默认（如 0.5、1、2）"), text: $weightText)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .font(.system(.subheadline, design: .monospaced))
+                            .frame(maxWidth: 160)
                     }
                     Stepper(value: $concurrencyDraft, in: 0...100) {
                         Text(String(localized: "并发上限：\(concurrencyDraft == 0 ? String(localized: "不限") : "\(concurrencyDraft)")"))
@@ -3871,7 +3940,7 @@ private struct ProviderAccountSettingsSheet: View {
                 } header: {
                     Text(account)
                 } footer: {
-                    Text(String(localized: "用量上限支持 0.1%–99.9%（最多 1 位小数）。设为低于 100% 时会在扣减额外额度或超额计费前先暂停该账号；权重只在按权重路由时生效。"))
+                    Text(String(localized: "用量上限支持 0.1%–99.9%（最多 1 位小数）。路由权重支持 0.1 起 1 位小数，留空或 0 为默认；仅在按权重路由时生效。"))
                 }
 
                 if let errorMessage {
@@ -3907,7 +3976,7 @@ private struct ProviderAccountSettingsSheet: View {
                 guard !primed else { return }
                 primed = true
                 capText = cap > 0 ? ProviderCapFormat.formatNumber(cap) : ""
-                weightDraft = weight
+                weightText = weight > 0 ? ProviderCapFormat.formatNumber(weight) : ""
                 concurrencyDraft = concurrency
             }
         }
@@ -3925,10 +3994,21 @@ private struct ProviderAccountSettingsSheet: View {
             return
         }
 
+        let parsedWeight: Double
+        let trimmedWeight = weightText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
+        if trimmedWeight.isEmpty || trimmedWeight == "0" {
+            parsedWeight = 0
+        } else if let w = Double(trimmedWeight), w.isFinite, w >= 0.1, w <= 100 {
+            parsedWeight = (w * 10).rounded() / 10.0
+        } else {
+            errorMessage = String(localized: "路由权重须在 0.1 到 100 之间（最多 1 位小数）。")
+            return
+        }
+
         working = true
         errorMessage = nil
         Task {
-            let ok = await onSave(parsedCap, weightDraft, concurrencyDraft)
+            let ok = await onSave(parsedCap, parsedWeight, concurrencyDraft)
             working = false
             if ok { dismiss() } else { errorMessage = String(localized: "保存失败，请稍后重试。") }
         }
@@ -4146,14 +4226,14 @@ private struct ProviderModelsSheet: View {
 
 // MARK: - 添加密钥
 private struct ProviderAddKeySheet: View {
-    let onAdd: (String, String, String?, Int?) async -> Bool
+    let onAdd: (String, String, String?, Double?) async -> Bool
     let onImport: (String) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var keyText = ""
     @State private var protocolName = ""
-    @State private var weight = 1
+    @State private var weightText = "1"
     @State private var working = false
     @State private var errorMessage: String?
 
@@ -4173,8 +4253,14 @@ private struct ProviderAddKeySheet: View {
                         Text("Gemini").tag("gemini")
                     }
 
-                    Stepper(value: $weight, in: 1...100) {
-                        Text(String(localized: "权重 \(weight)"))
+                    HStack {
+                        Text(String(localized: "权重"))
+                        Spacer()
+                        TextField("1", text: $weightText)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .font(.system(.subheadline, design: .monospaced))
+                            .frame(maxWidth: 100)
                     }
                 } footer: {
                     Text(String(localized: "按权重路由时会参考该值；协议留空时由端点自动判断。"))
@@ -4232,6 +4318,8 @@ private struct ProviderAddKeySheet: View {
     }
 
     private func addKey() {
+        let trimmedW = weightText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
+        let parsedW = Double(trimmedW).flatMap { $0 >= 0.1 && $0 <= 100 ? ($0 * 10).rounded() / 10.0 : nil }
         working = true
         errorMessage = nil
         Task {
@@ -4239,7 +4327,7 @@ private struct ProviderAddKeySheet: View {
                 name.trimmingCharacters(in: .whitespacesAndNewlines),
                 keyText.trimmingCharacters(in: .whitespacesAndNewlines),
                 protocolName.isEmpty ? nil : protocolName,
-                weight > 1 ? weight : nil
+                (parsedW ?? 1) != 1 ? parsedW : nil
             )
             working = false
             if ok { dismiss() } else { errorMessage = String(localized: "添加失败，请检查密钥格式。") }

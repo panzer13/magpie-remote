@@ -642,6 +642,38 @@ struct PluginDetailSheet: View {
                 .background(MagpieTheme.redSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
+            if let malware = entry.malware {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .top, spacing: 7) {
+                        Image(systemName: "xmark.shield.fill")
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.red)
+                            .padding(.top, 1)
+                        Text(String(localized: "安全警告：该版本（\(malware.package)@\(malware.version)）已被标记为恶意软件，magpie 已阻止安装与运行。"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(MagpieTheme.red)
+                    }
+                    if let title = malware.title, !title.isEmpty {
+                        Text(title)
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.red.opacity(0.9))
+                    }
+                    if let urlStr = malware.url, let url = URL(string: urlStr) {
+                        Link(destination: url) {
+                            Label(
+                                malware.referenceLabel.isEmpty ? String(localized: "查看安全公告") : malware.referenceLabel,
+                                systemImage: "arrow.up.right.square"
+                            )
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(MagpieTheme.red)
+                        }
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(MagpieTheme.redSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
             if entry.risk == true {
                 HStack(alignment: .top, spacing: 7) {
                     Image(systemName: "exclamationmark.octagon.fill")
@@ -669,6 +701,21 @@ struct PluginDetailSheet: View {
                     Text(String(localized: "已超过 \(idle.days ?? 30) 天未使用，可在不需要时停用或卸载。"))
                         .font(.caption)
                         .foregroundStyle(MagpieTheme.amber)
+                    Spacer(minLength: 4)
+                    Button {
+                        guard let client = app.client else { return }
+                        Task {
+                            await viewModel.keepPlugins(client: client, specs: [entry.spec])
+                        }
+                    } label: {
+                        Text(String(localized: "保留"))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(MagpieTheme.amber)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(MagpieTheme.card, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)

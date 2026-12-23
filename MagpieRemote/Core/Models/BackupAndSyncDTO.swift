@@ -255,6 +255,7 @@ struct SearchAPIItemDTO: Codable, Sendable, Identifiable, Hashable {
     var ready: Bool?
     var keys: Int?
     var pick: String?
+    var depth: String?
     var quota: Bool?
     var off: Bool?
     var mix: Bool?

@@ -847,6 +847,44 @@ final class RoutingViewModel {
         return try? await client.send(.get("/api/gateway/route", query: query), as: GatewayRouteDTO.self)
     }
 
+    /// `GET /api/gateway/remote-route` 查询 Remote magpie 远端节点的内部路由详情。
+    func fetchRemoteRoute(
+        client: MagpieAPIClient,
+        provider: String,
+        routeID: Int64,
+        key: String? = nil,
+        atMillis: Int64? = nil
+    ) async -> GatewayRouteDTO? {
+        var query = [
+            URLQueryItem(name: "provider", value: provider),
+            URLQueryItem(name: "route", value: "\(routeID)")
+        ]
+        if let key, !key.isEmpty { query.append(URLQueryItem(name: "key", value: key)) }
+        if let atMillis, atMillis > 0 { query.append(URLQueryItem(name: "at", value: "\(atMillis)")) }
+        struct Resp: Decodable {
+            var route: GatewayRouteDTO?
+            var error: String?
+        }
+        return (try? await client.send(.get("/api/gateway/remote-route", query: query), as: Resp.self))?.route
+    }
+
+    /// `GET /api/gateway/remote-plan` 获取 Remote magpie 远端模型的路由组规划。
+    func fetchRemotePlan(
+        client: MagpieAPIClient,
+        provider: String,
+        model: String,
+        key: String? = nil,
+        fresh: Bool = false
+    ) async -> JSONValue? {
+        var query = [
+            URLQueryItem(name: "provider", value: provider),
+            URLQueryItem(name: "model", value: model)
+        ]
+        if let key, !key.isEmpty { query.append(URLQueryItem(name: "key", value: key)) }
+        if fresh { query.append(URLQueryItem(name: "fresh", value: "1")) }
+        return try? await client.send(.get("/api/gateway/remote-plan", query: query), as: JSONValue.self)
+    }
+
     /// `GET /api/archive?date=<date>&id=<id>` 读取归档的请求/响应预览。
     func fetchArchive(client: MagpieAPIClient, archiveRef: String) async throws -> ArchivePreviewDTO {
         let parts = archiveRef.split(separator: "/", maxSplits: 1)

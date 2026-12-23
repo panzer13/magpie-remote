@@ -28,7 +28,12 @@ struct ProviderModelDTO: Codable, Sendable, Identifiable, Hashable, CustomString
     var same: String?
     var wire: String?
     var tier: String?
+    var canFast: Bool?
     var canUltra: Bool?
+    var fastExtra: Bool?
+    var note: String?
+    var shared: [String]?
+    var named: Bool?
     /// 决定单轮思考强度的决策模型引用。
     var effortBy: String?
     var listedEfforts: [String]?
@@ -92,7 +97,12 @@ struct ProviderModelDTO: Codable, Sendable, Identifiable, Hashable, CustomString
         self.same = try? container.decodeIfPresent(String.self, forKey: .same)
         self.wire = try? container.decodeIfPresent(String.self, forKey: .wire)
         self.tier = try? container.decodeIfPresent(String.self, forKey: .tier)
+        self.canFast = try? container.decodeIfPresent(Bool.self, forKey: .canFast)
         self.canUltra = try? container.decodeIfPresent(Bool.self, forKey: .canUltra)
+        self.fastExtra = try? container.decodeIfPresent(Bool.self, forKey: .fastExtra)
+        self.note = try? container.decodeIfPresent(String.self, forKey: .note)
+        self.shared = try? container.decodeIfPresent([String].self, forKey: .shared)
+        self.named = try? container.decodeIfPresent(Bool.self, forKey: .named)
         self.effortBy = try? container.decodeIfPresent(String.self, forKey: .effortBy)
         self.listedEfforts = try? container.decodeIfPresent([String].self, forKey: .listedEfforts)
         self.fastOffered = try? container.decodeIfPresent(Bool.self, forKey: .fastOffered)
@@ -134,7 +144,12 @@ struct ProviderModelDTO: Codable, Sendable, Identifiable, Hashable, CustomString
         try container.encodeIfPresent(same, forKey: .same)
         try container.encodeIfPresent(wire, forKey: .wire)
         try container.encodeIfPresent(tier, forKey: .tier)
+        try container.encodeIfPresent(canFast, forKey: .canFast)
         try container.encodeIfPresent(canUltra, forKey: .canUltra)
+        try container.encodeIfPresent(fastExtra, forKey: .fastExtra)
+        try container.encodeIfPresent(note, forKey: .note)
+        try container.encodeIfPresent(shared, forKey: .shared)
+        try container.encodeIfPresent(named, forKey: .named)
         try container.encodeIfPresent(effortBy, forKey: .effortBy)
         try container.encodeIfPresent(listedEfforts, forKey: .listedEfforts)
         try container.encodeIfPresent(fastOffered, forKey: .fastOffered)
@@ -156,7 +171,7 @@ struct ProviderModelDTO: Codable, Sendable, Identifiable, Hashable, CustomString
     enum CodingKeys: String, CodingKey {
         case id, name, on, context, whole, output, efforts, kept, images, disabled
         case maker, released, free, zero, best, inputs
-        case kind, api, same, wire, tier, canUltra, effortBy, listedEfforts
+        case kind, api, same, wire, tier, canFast, canUltra, fastExtra, note, shared, named, effortBy, listedEfforts
         case fastOffered, reasonless, ownImages, noAPI, given, twin
         case remoteList, listedOutput, keyCount, upstream, proxy, headers, system, peakHours
     }
@@ -273,6 +288,22 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var takesHTTP1: Bool?
     var socket: String?
     var takesSocket: Bool?
+    var socketDefault: Bool?
+    var socketFallback: SocketFallbackDTO?
+    var decisions: String?
+    var takesDecisions: Bool?
+    var decisionModels: [String]?
+    var decisionIds: [String]?
+    var replayReasoning: Bool?
+    var streamOnly: Bool?
+    var balanceEvery: Int?
+    var daybreak: String?
+    var piAutoSwitch: Bool?
+    var piPool: [String]?
+    var codexContinue: String?
+    var libraryTakenOut: [String]?
+    var libraryTakenSets: Int?
+    var bailian: Bool?
     var limitRestOff: Bool?
     var limitRestCap: Int?
     var retryInPlaceOff: Bool?
@@ -316,9 +347,9 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     /// 用户为模型设置的上下文窗口与回复上限（按模型 id，"*" 表示全部）。
     var contexts: [String: Int]?
     var outputs: [String: Int]?
-    /// 每个订阅账号的上限（0.1–99.9%，支持 1 位小数）、权重与并发（按账号小写名 / Key id）。
+    /// 每个订阅账号的上限（0.1–99.9%，支持 1 位小数）、权重（支持 0.1 起 1 位小数）与并发（按账号小写名 / Key id）。
     var accountCaps: [String: Double]?
-    var accountWeights: [String: Int]?
+    var accountWeights: [String: Double]?
     var accountConcurrency: [String: Int]?
     /// API Key 提供商按日 / 周 / 月的花费预算（#1410）。
     var budgets: [ProviderBudgetDTO]?
@@ -477,7 +508,7 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
         var offUntil: String?
         var protocolName: String?
         var plan: String?
-        var weight: Int?
+        var weight: Double?
         var rest: KeyRestDTO?
         var rests: [KeyRestDTO]?
         var usageCap: Bool?
@@ -776,6 +807,8 @@ struct ProviderBudgetDTO: Codable, Sendable, Identifiable, Hashable {
     var rate: Double?
     var period: String
     var spent: Double
+    var used: Int64?
+    var credits: Bool?
     var reset: String?
     var held: Bool?
     var unknown: Bool?
@@ -981,6 +1014,12 @@ struct PeakHoursDTO: Codable, Sendable, Hashable {
     var hours: [[Int]]?
 }
 
+/// Responses WebSocket `auto` 模式的临时 HTTP 回退窗口（`socketFallbackJSON`）。
+struct SocketFallbackDTO: Codable, Sendable, Hashable {
+    var reason: String?
+    var until: String?
+}
+
 /// `POST /api/served/stats`：按最近 7 天真实调用统计各账号实际应答模型与速度。
 struct ServedStatsResponseDTO: Codable, Sendable, Hashable {
     var provider: String?
@@ -1060,6 +1099,7 @@ struct PluginSubDTO: Codable, Sendable, Identifiable, Hashable {
     var signedIn: Bool?
     var single: Bool?
     var models: Int?
+    var keysUrl: String?
 
     var displayName: String { name.isEmpty ? id : name }
     var isSignedIn: Bool { signedIn ?? false }
@@ -1263,6 +1303,10 @@ struct ProviderSaveRequest: Encodable, Sendable {
     var clearSessionToken: Bool? = nil
     var flex: Bool? = nil
     var streamOff: Bool? = nil
+    var streamOnly: Bool? = nil
+    var decisions: String? = nil
+    var balanceEvery: Int? = nil
+    var replayReasoning: Bool? = nil
     var imageFilesOff: Bool? = nil
     var nativeFetch: Bool? = nil
     var pinUpstream: Bool? = nil
@@ -1285,7 +1329,7 @@ struct ProviderSaveRequest: Encodable, Sendable {
         case keysUrl, website, fallback, vertex, copyOf, contexts, outputs
         case addresses, mediaURL, mediaAPI, firstToken, freeOnly, rateReadHours, keyRateFactors
         case accessKeyID, secretAccessKey, sessionToken, clearAccessKey, clearSessionToken
-        case flex, streamOff, imageFilesOff, nativeFetch, pinUpstream, countFree
+        case flex, streamOff, streamOnly, decisions, balanceEvery, replayReasoning, imageFilesOff, nativeFetch, pinUpstream, countFree
         case hiddenApiModels, presetBalance, modelPrefs
     }
 
@@ -1370,6 +1414,10 @@ struct ProviderSaveRequest: Encodable, Sendable {
         try c.encodeIfPresent(clearSessionToken, forKey: .clearSessionToken)
         try c.encodeIfPresent(flex, forKey: .flex)
         try c.encodeIfPresent(streamOff, forKey: .streamOff)
+        try c.encodeIfPresent(streamOnly, forKey: .streamOnly)
+        try c.encodeIfPresent(decisions, forKey: .decisions)
+        try c.encodeIfPresent(balanceEvery, forKey: .balanceEvery)
+        try c.encodeIfPresent(replayReasoning, forKey: .replayReasoning)
         try c.encodeIfPresent(imageFilesOff, forKey: .imageFilesOff)
         try c.encodeIfPresent(nativeFetch, forKey: .nativeFetch)
         try c.encodeIfPresent(pinUpstream, forKey: .pinUpstream)

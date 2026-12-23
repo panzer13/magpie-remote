@@ -121,6 +121,26 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     var privacyGroups: [PrivacyRuleGroupDTO]?
     /// 技能与插件安全检查总开关（`settings.SkillCheckOff`）。
     var skillCheckOff: Bool?
+    /// 脱敏总开关关闭状态（关闭后包括自定义词在内均不脱敏，`settings.MaskingOff`）。
+    var maskingOff: Bool?
+    /// 按 Agent ID 覆盖的脱敏模式（`""` 跟随全局 / `"on"` / `"off"`）。
+    var agentRedact: [String: String]?
+    /// 新建路由组默认开启“总是脱敏”（`settings.RedactNewGroups`）。
+    var redactNewGroups: Bool?
+    /// 允许插件账号超出套餐额度扣减钱包余额的账号列表（`settings.PluginSpendsWallet`）。
+    var pluginSpendsWallet: [String]?
+    /// Codex Daybreak 模式（`""` / `"on"` / `"off"`）。
+    var codexDaybreak: String?
+    /// 模型备注（Claude Desktop 选择器等展示）。
+    var modelNotes: [String: String]?
+    /// 桌面端壁纸目录/当前文件/隐藏状态与托盘活动动画（仅 DTO 兼容）。
+    var wallpaperDir: String?
+    var wallpaperFile: String?
+    var wallpaperOff: Bool?
+    var trayNoActivity: Bool?
+    /// Skydive 桌面任务窗口开关与偏好（iOS 仅 DTO 兼容，不提供界面）。
+    var skydive: Bool?
+    var skydivePrefs: SkydivePrefsDTO?
     /// 流式请求保持等待秒数与重试规则（`settings.KeepHeldAfter` / `RetryCount` / `RetryCodes` / `PassCodes`）。
     var keepHeldAfter: Int?
     var retryCount: Int?
@@ -201,6 +221,9 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     var translateMissing: String?
     var groupDraft: String?
     var groupDraftMissing: String?
+    var groupDraftEffort: String?
+    var groupDraftEfforts: [String]?
+    var groupDraftEffortNow: String?
 
     // MARK: - 网关行为、命名与路由展示偏好
     var conciseOutput: Bool?
@@ -496,6 +519,18 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         self.imageReader = try? container.decodeIfPresent(String.self, forKey: .imageReader)
         self.privacyGroups = try? container.decodeIfPresent([PrivacyRuleGroupDTO].self, forKey: .privacyGroups)
         self.skillCheckOff = try? container.decodeIfPresent(Bool.self, forKey: .skillCheckOff)
+        self.maskingOff = try? container.decodeIfPresent(Bool.self, forKey: .maskingOff)
+        self.agentRedact = try? container.decodeIfPresent([String: String].self, forKey: .agentRedact)
+        self.redactNewGroups = try? container.decodeIfPresent(Bool.self, forKey: .redactNewGroups)
+        self.pluginSpendsWallet = try? container.decodeIfPresent([String].self, forKey: .pluginSpendsWallet)
+        self.codexDaybreak = try? container.decodeIfPresent(String.self, forKey: .codexDaybreak)
+        self.modelNotes = try? container.decodeIfPresent([String: String].self, forKey: .modelNotes)
+        self.wallpaperDir = try? container.decodeIfPresent(String.self, forKey: .wallpaperDir)
+        self.wallpaperFile = try? container.decodeIfPresent(String.self, forKey: .wallpaperFile)
+        self.wallpaperOff = try? container.decodeIfPresent(Bool.self, forKey: .wallpaperOff)
+        self.trayNoActivity = try? container.decodeIfPresent(Bool.self, forKey: .trayNoActivity)
+        self.skydive = try? container.decodeIfPresent(Bool.self, forKey: .skydive)
+        self.skydivePrefs = try? container.decodeIfPresent(SkydivePrefsDTO.self, forKey: .skydivePrefs)
         self.keepHeldAfter = try? container.decodeIfPresent(Int.self, forKey: .keepHeldAfter)
         self.retryCount = try? container.decodeIfPresent(Int.self, forKey: .retryCount)
         self.retryCodes = try? container.decodeIfPresent(String.self, forKey: .retryCodes)
@@ -558,6 +593,9 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         self.translateMissing = try? container.decodeIfPresent(String.self, forKey: .translateMissing)
         self.groupDraft = try? container.decodeIfPresent(String.self, forKey: .groupDraft)
         self.groupDraftMissing = try? container.decodeIfPresent(String.self, forKey: .groupDraftMissing)
+        self.groupDraftEffort = try? container.decodeIfPresent(String.self, forKey: .groupDraftEffort)
+        self.groupDraftEfforts = try? container.decodeIfPresent([String].self, forKey: .groupDraftEfforts)
+        self.groupDraftEffortNow = try? container.decodeIfPresent(String.self, forKey: .groupDraftEffortNow)
 
         // 网关行为与命名偏好
         self.conciseOutput = try? container.decodeIfPresent(Bool.self, forKey: .conciseOutput)
@@ -696,6 +734,8 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case codexAgentsV1, trayUsageEvery, quotaReads, quotaEvery, cardHide, noGroupTokens, noNameLinks, openInTray, fallbackFont, plainNames, gpuRendering, inContainer
         case syncProxy, syncProxyCustom, tunnels, localKey, showRequestText, requestTextHidden
         case redactImagesOff, redactImagesStrict, imageReaderSystem, imageReader, privacyGroups, skillCheckOff
+        case maskingOff, agentRedact, redactNewGroups, pluginSpendsWallet, codexDaybreak, modelNotes
+        case wallpaperDir, wallpaperFile, wallpaperOff, trayNoActivity, skydive, skydivePrefs
         case keepHeldAfter, retryCount, retryCodes, passCodes, whatsNew, translateOK, gatewayKeysUsageHidden
         case useFor, useForChosen, useForShown, useForLeft, useForHintOff, useForHidden, useForBack, rekeyed
         case agentOrder, agentsHidden, agentsShown, usageOrder
@@ -708,6 +748,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case speechToText, speechToTextAuto, speechToTextMissing, speechToTextModels
         case textToSpeech, textToSpeechAuto, textToSpeechMissing, textToSpeechModels
         case titleModels, translate, translateAuto, translateMissing, groupDraft, groupDraftMissing
+        case groupDraftEffort, groupDraftEfforts, groupDraftEffortNow
         case conciseOutput, noSavings, noSavingsCard, noWhatsNew, updateSkip
         case noAutoUpdate, noAutoDownload, autoRestart, updateMirror, updateHook, updateHookHost, updateHookTokenSet
         case plainOwnNames, idNames, providerFirst, busyLoad, noAccountDiscovery
@@ -837,6 +878,8 @@ extension SettingsDTO {
         case "retryCodes": return retryCodes
         case "passCodes": return passCodes
         case "codexImages": return codexImages
+        case "codexDaybreak": return codexDaybreak
+        case "groupDraftEffort": return groupDraftEffort
         case "fallbackFont": return fallbackFont
         default: return nil
         }
@@ -875,6 +918,8 @@ extension SettingsDTO {
         case "redactImagesStrict": return redactImagesStrict
         case "imageReaderSystem": return imageReaderSystem
         case "skillCheckOff": return skillCheckOff
+        case "maskingOff": return maskingOff
+        case "redactNewGroups": return redactNewGroups
         case "tunnels": return tunnels
         case "localKey": return localKey
         case "translateOK": return translateOK
@@ -955,6 +1000,7 @@ struct UpdateStatusDTO: Codable, Sendable, Hashable {
     var channel: String?
     var newest: String?
     var ahead: Bool?
+    var passedBy: String?
     var run: Int64?
     var stuck: String?
     var retry: Bool?
@@ -1333,6 +1379,18 @@ struct RamUsagePartDTO: Codable, Sendable, Identifiable, Hashable {
     var count: Int?
 
     var id: String { "\(kind)|\(name ?? "")" }
+}
+
+/// 桌面端 Skydive 偏好（仅 DTO 兼容，iOS 不提供 Skydive UI）。
+struct SkydivePrefsDTO: Codable, Sendable, Hashable {
+    var model: String?
+    var account: String?
+    var speed: String?
+    var display: UInt32?
+    var instructions: String?
+    var folder: String?
+    var seeComposer: Bool?
+    var shortcut: String?
 }
 
 /// 泛型宽容包装器，用于安全吞掉任意类型的未知数组元素

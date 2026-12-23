@@ -1259,4 +1259,115 @@ final class UpstreamParitySyncTests: XCTestCase {
         XCTAssertEqual(MagpieIconView.resolveAssetName(for: "deeptutor-color", name: "DeepTutor"), "deeptutor-color")
         XCTAssertEqual(MagpieIconView.resolveAssetName(for: "nextai-translator", name: "NextAI Translator"), "nextai-translator")
     }
+
+    func testUpstreamV7217FractionalWeightsMalwareArtifactsAndDTOs() throws {
+        // 小数权重（0.1 精度）向后兼容与反序列化验证（避免解码崩盘）
+        let providerJSON = #"""
+        {
+          "id": "p1",
+          "name": "Relay",
+          "streamOnly": true,
+          "replayReasoning": true,
+          "balanceEvery": 15,
+          "decisions": "https://api.openai.com/v1/decisions",
+          "takesDecisions": true,
+          "socketDefault": true,
+          "socketFallback": {"reason": "404", "until": "2026-12-23T12:00:00Z"},
+          "accountWeights": {"alice": 0.5, "bob": 1.2},
+          "keyList": [{"id": "k1", "weight": 0.3}],
+          "models": [{"id": "gpt-5", "canFast": true, "fastExtra": true, "note": "primary"}],
+          "budgets": [{"usd": 10.0, "period": "day", "spent": 2.5, "used": 12000, "credits": true}]
+        }
+        """#.data(using: .utf8)!
+        let provider = try JSONDecoder().decode(ProviderDTO.self, from: providerJSON)
+        XCTAssertEqual(provider.accountWeights?["alice"], 0.5)
+        XCTAssertEqual(provider.accountWeights?["bob"], 1.2)
+        XCTAssertEqual(provider.keyList?.first?.weight, 0.3)
+        XCTAssertEqual(provider.streamOnly, true)
+        XCTAssertEqual(provider.replayReasoning, true)
+        XCTAssertEqual(provider.balanceEvery, 15)
+        XCTAssertEqual(provider.takesDecisions, true)
+        XCTAssertEqual(provider.socketFallback?.reason, "404")
+        XCTAssertEqual(provider.models?.first?.fastExtra, true)
+        XCTAssertEqual(provider.models?.first?.note, "primary")
+        XCTAssertEqual(provider.budgets?.first?.used, 12000)
+        XCTAssertEqual(provider.budgets?.first?.credits, true)
+
+        // StateDTO.netfs + SettingsDTO 新字段 + Skydive 可选兼容
+        let stateJSON = #"""
+        {
+          "agents": [],
+          "netfs": [{"dir": "/config", "fs": "NFS"}],
+          "settings": {
+            "maskingOff": true,
+            "redactNewGroups": true,
+            "codexDaybreak": "on",
+            "agentRedact": {"codex": "off"},
+            "pluginSpendsWallet": ["alice"],
+            "groupDraftEffort": "high",
+            "groupDraftEfforts": ["low", "high"],
+            "skydive": true,
+            "skydivePrefs": {"model": "gpt-5", "speed": "fast"}
+          }
+        }
+        """#.data(using: .utf8)!
+        let state = try JSONDecoder().decode(StateDTO.self, from: stateJSON)
+        XCTAssertEqual(state.netfs?.first?.fs, "NFS")
+        XCTAssertEqual(state.settings?.maskingOff, true)
+        XCTAssertEqual(state.settings?.redactNewGroups, true)
+        XCTAssertEqual(state.settings?.codexDaybreak, "on")
+        XCTAssertEqual(state.settings?.agentRedact?["codex"], "off")
+        XCTAssertEqual(state.settings?.skydive, true)
+        XCTAssertEqual(state.settings?.skydivePrefs?.model, "gpt-5")
+
+        // PluginMalwareDTO
+        let pluginJSON = #"""
+        {
+          "spec": "bad-pkg@1.0.0",
+          "keysUrl": "https://example.com/keys",
+          "malware": {"package": "bad-pkg", "version": "1.0.0", "id": "GHSA-xxxx", "url": "https://github.com/advisories/GHSA-xxxx", "title": "Malicious postinstall"}
+        }
+        """#.data(using: .utf8)!
+        let plugin = try JSONDecoder().decode(PluginEntryDTO.self, from: pluginJSON)
+        XCTAssertEqual(plugin.malware?.id, "GHSA-xxxx")
+        XCTAssertEqual(plugin.malware?.package, "bad-pkg")
+        XCTAssertEqual(plugin.keysUrl, "https://example.com/keys")
+
+        // MaskingSeenResponseDTO
+        let seenJSON = #"""
+        {"values":[{"p":"<SECRET_1>","kind":"secret","by":"rule","len":20,"n":4,"requests":2,"allowed":true}]}
+        """#.data(using: .utf8)!
+        let seen = try JSONDecoder().decode(MaskingSeenResponseDTO.self, from: seenJSON)
+        XCTAssertEqual(seen.values.first?.allowed, true)
+
+        // ArtifactDTO Phase 12 + ShareAccessDTO
+        let artifactJSON = #"""
+        {"id":"a1","title":"Report","icon":"📊","folder":"Q4","pinned":true,"archived":false,"url":"/a/a1/","versions":[],"dbDocs":5,"dbBytes":1024,"assetFiles":2,"assetBytes":4096,"totalBytes":5120}
+        """#.data(using: .utf8)!
+        let artifact = try JSONDecoder().decode(ArtifactDTO.self, from: artifactJSON)
+        XCTAssertEqual(artifact.folder, "Q4")
+        XCTAssertEqual(artifact.pinned, true)
+        XCTAssertEqual(artifact.totalBytes, 5120)
+
+        let accessJSON = #"""
+        {"access":"invited","defaultRole":"comment","acl":[{"subject":"u@example.com","role":"edit"}],"requests":[{"id":"r1","name":"Bob","status":"pending"}],"links":[{"id":"l1","role":"view","maxUses":10,"uses":1}]}
+        """#.data(using: .utf8)!
+        let access = try JSONDecoder().decode(ArtifactShareAccessDTO.self, from: accessJSON)
+        XCTAssertEqual(access.access, "invited")
+        XCTAssertEqual(access.acl?.first?.subject, "u@example.com")
+        XCTAssertEqual(access.links?.first?.linkID, "l1")
+
+        // 新增品牌图标解析
+        for icon in ["delta", "magnitude", "packyapi", "strata"] {
+            XCTAssertEqual(MagpieIconView.resolveAssetName(for: icon, name: icon), icon)
+        }
+
+        // UpdateStatusDTO.passedBy / SpendCapCardDTO.used / GatewayModelDTO.unticked
+        let upd = try JSONDecoder().decode(UpdateStatusDTO.self, from: Data(#"{"state":"ready","passedBy":"0.1.7217"}"#.utf8))
+        XCTAssertEqual(upd.passedBy, "0.1.7217")
+        let cap = try JSONDecoder().decode(SpendCapCardDTO.self, from: Data(#"{"id":"c1","provider":"p1","name":"Key","used":5000}"#.utf8))
+        XCTAssertEqual(cap.used, 5000)
+        let gm = try JSONDecoder().decode(GatewayModelDTO.self, from: Data(#"{"id":"m1","unticked":true}"#.utf8))
+        XCTAssertEqual(gm.unticked, true)
+    }
 }

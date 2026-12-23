@@ -1357,6 +1357,47 @@ private struct SettingsPrivacySectionView: View {
             )
             SettingsRowDividerView()
             SettingsToggleRowView(
+                title: String(localized: "全局脱敏开关"),
+                subtitle: String(localized: "关闭后停止所有脱敏（含自定义词），保留原有子规则"),
+                icon: "shield.lefthalf.filled",
+                tint: MagpieTheme.green,
+                isOn: Binding(
+                    get: { !(settings?.maskingOff ?? false) },
+                    set: { onUpdateBool("maskingOff", !$0) }
+                )
+            )
+            SettingsRowDividerView()
+            SettingsToggleRowView(
+                title: String(localized: "新建路由组默认脱敏"),
+                subtitle: String(localized: "新创建的路由组自动开启「总是脱敏」"),
+                icon: "shield.badge.plus",
+                tint: MagpieTheme.accent,
+                isOn: SettingsBindings.bool(from: settings, key: "redactNewGroups", fallback: false, onSet: onUpdateBool)
+            )
+            if let mounts = app.state?.netfs, !mounts.isEmpty {
+                SettingsRowDividerView()
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "externaldrive.badge.exclamationmark")
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.amber)
+                        Text(String(localized: "检测到网络文件系统（SQLite 锁风险）"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(MagpieTheme.amber)
+                    }
+                    ForEach(mounts) { m in
+                        Text("\(m.fs): \(m.dir)")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(MagpieTheme.amberSoft.opacity(0.45))
+            }
+            SettingsRowDividerView()
+            SettingsToggleRowView(
                 title: String(localized: "自定义词忽略大小写"),
                 subtitle: String(localized: "脱敏词表不区分大小写进行匹配"),
                 icon: "textformat",

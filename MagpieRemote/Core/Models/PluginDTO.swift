@@ -114,6 +114,10 @@ struct PluginEntryDTO: Codable, Sendable, Identifiable, Hashable {
     /// 封号风险声明（`risk` / `riskNote`）。
     var risk: Bool?
     var riskNote: String?
+    /// 恶意软件安全公告阻断标记（`plugin.Malware`）。
+    var malware: PluginMalwareDTO?
+    /// 供应商申请 API Key 的链接（部分订阅插件返回）。
+    var keysUrl: String?
     var autoUpdated: PluginUpdatedDTO?
     var clashes: [PluginClashDTO]?
     var panelReads: [String]?
@@ -146,7 +150,7 @@ struct PluginEntryDTO: Codable, Sendable, Identifiable, Hashable {
         case spec, name, ownName, version, latest, icon, error, off, providers, tools
         case isGateway, isMiddleware, isAgent, isPage, isPrivacy, hooks, readsSkills
         case packageName = "package", serves, moved, commit, head, named
-        case gatewayOnly, middlewareOnly, inMagpieOnly, auto, autoWanted, pinned, idle, risk, riskNote
+        case gatewayOnly, middlewareOnly, inMagpieOnly, auto, autoWanted, pinned, idle, risk, riskNote, malware, keysUrl
         case autoUpdated, clashes, panelReads
         case options, optionsExample
     }
@@ -165,6 +169,20 @@ struct PluginScanSummaryDTO: Codable, Sendable, Hashable {
     var notes: Int?
     var more: Int?
     var off: Bool?
+}
+
+/// 被上游安全公告标记为恶意软件的插件包信息（`plugin.Malware`）。
+struct PluginMalwareDTO: Codable, Sendable, Hashable {
+    var package: String
+    var version: String
+    var id: String?
+    var url: String?
+    var title: String?
+
+    var referenceLabel: String {
+        if let id, !id.isEmpty { return id }
+        return url ?? ""
+    }
 }
 
 /// 插件声明的冲突警告（`pluginClashJSON`）。
@@ -227,6 +245,7 @@ struct PluginListingDTO: Codable, Sendable, Identifiable {
     var stars: Int?
     var risk: Bool?
     var riskNote: String?
+    var malware: PluginMalwareDTO?
 
     var id: String { packageName }
 
@@ -253,7 +272,7 @@ struct PluginListingDTO: Codable, Sendable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case packageName = "package", name, icon, providers, community, replaces, kind, summary, npm
-        case homepage, stars, risk, riskNote
+        case homepage, stars, risk, riskNote, malware
     }
 }
 

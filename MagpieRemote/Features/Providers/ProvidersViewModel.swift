@@ -383,7 +383,7 @@ final class ProvidersViewModel {
         name: String,
         key: String,
         protocolName: String? = nil,
-        weight: Int? = nil,
+        weight: Double? = nil,
         plan: String? = nil
     ) async -> Bool {
         var body: [String: Any] = ["Name": name, "Key": key]
@@ -687,7 +687,7 @@ final class ProvidersViewModel {
         }
     }
 
-    func setAccountWeight(client: MagpieAPIClient, id: String, account: String, weight: Int) async {
+    func setAccountWeight(client: MagpieAPIClient, id: String, account: String, weight: Double) async {
         await simpleAction(
             client: client,
             path: "/api/provider/accountweight",

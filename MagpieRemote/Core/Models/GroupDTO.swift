@@ -245,10 +245,12 @@ struct GroupMemberDTO: Codable, Sendable, Identifiable, Hashable {
     var providerOff: Bool?
     var of: String?
     var effort: String?
+    var serves: String?
     var account: String?
     var billing: String?
     var fast: Bool?
     var canFast: Bool?
+    var fastExtra: Bool?
     var ultra: Bool?
     var ultraOK: Bool?
     var ownFast: Bool?
@@ -290,6 +292,7 @@ struct GroupModelRefDTO: Codable, Sendable, Identifiable, Hashable {
     var context: Int?
     var efforts: [String]?
     var canFast: Bool?
+    var fastExtra: Bool?
     var ultraOK: Bool?
     var ownFast: Bool?
     var images: Bool?
@@ -381,6 +384,7 @@ struct GroupDefaultsDTO: Codable, Sendable, Hashable {
     var sink: Bool? = nil
     var firstToken: Int? = nil
     var patience: Int? = nil
+    var redact: Bool? = nil
 }
 
 struct GroupClockDTO: Codable, Sendable, Hashable {
@@ -394,6 +398,7 @@ struct GroupsResponseDTO: Codable, Sendable {
     var models: [GroupModelRefDTO]?
     var pools: [GroupPoolDTO]?
     var deciders: [GroupModelRefDTO]?
+    var decisions: [GroupModelRefDTO]?
     var drawers: [GroupModelRefDTO]?
     var found: Bool?
     var ofOne: Bool?

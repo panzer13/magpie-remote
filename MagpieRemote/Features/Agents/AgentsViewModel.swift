@@ -145,6 +145,33 @@ final class AgentsViewModel {
         }
     }
 
+    /// 单独覆盖指定 Agent 的请求脱敏策略（`POST /api/settings/agent-redact`）。
+    func setAgentRedact(
+        client: MagpieAPIClient,
+        app: AppModel,
+        agentID: String,
+        mode: String
+    ) async -> Bool {
+        isSaving = true
+        saveError = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let Agent: String
+                let Mode: String
+            }
+            let newState: StateDTO = try await client.send(
+                .post("/api/settings/agent-redact", body: Body(Agent: agentID, Mode: mode)),
+                as: StateDTO.self
+            )
+            app.apply(newState)
+            return true
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
     /// 切换 Claude Desktop 独立应用隔离模式（`POST /api/settings/desktop-isolated`）。
     func setDesktopIsolated(
         client: MagpieAPIClient,

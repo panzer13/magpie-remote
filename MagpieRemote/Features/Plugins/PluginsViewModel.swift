@@ -733,4 +733,24 @@ final class PluginsViewModel {
             timeout: 30
         )
     }
+
+    /// 保留闲置插件，不再提示 30 天未用横幅（`POST /api/plugins/batch-keep`）。
+    func keepPlugins(client: MagpieAPIClient, specs: [String]) async {
+        guard !specs.isEmpty else { return }
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct KeepBody: Encodable { var Specs: [String] }
+            let state: PluginsResponseDTO = try await client.send(
+                .post("/api/plugins/batch-keep", body: KeepBody(Specs: specs)),
+                as: PluginsResponseDTO.self
+            )
+            apply(state)
+            lastAction = String(localized: "已保留，不再提示闲置")
+            MagpieHaptics.success()
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
 }

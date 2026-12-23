@@ -564,6 +564,63 @@ final class SettingsViewModel {
         }
     }
 
+    // MARK: - v0.1.7217 新增设置接口（按 Agent 脱敏、Codex Daybreak、插件钱包）
+
+    func setAgentRedact(client: MagpieAPIClient, agent: String, mode: String) async -> Bool {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let Agent: String
+                let Mode: String
+            }
+            let data = try await client.sendData(try Endpoint.post("/api/settings/agent-redact", body: Body(Agent: agent, Mode: mode)))
+            try applySettingsResponse(data)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    func setCodexDaybreak(client: MagpieAPIClient, daybreak: String) async -> Bool {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable { let Daybreak: String }
+            let data = try await client.sendData(try Endpoint.post("/api/settings/codex-daybreak", body: Body(Daybreak: daybreak)))
+            try applySettingsResponse(data)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    func setPluginWallet(client: MagpieAPIClient, wallet: String, user: String, on: Bool) async -> Bool {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let Wallet: String
+                let User: String
+                let On: Bool
+            }
+            let data = try await client.sendData(try Endpoint.post("/api/settings/plugin-wallet", body: Body(Wallet: wallet, User: user, On: on)))
+            try applySettingsResponse(data)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
     // MARK: - 配置修复 / 备份导入 / 安全证书 / 隐私模型 / 远程节点 / 公告与许可
 
     func repairConfig(client: MagpieAPIClient) async -> Bool {

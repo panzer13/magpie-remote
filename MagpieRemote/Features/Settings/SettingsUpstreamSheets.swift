@@ -1065,6 +1065,18 @@ struct SettingsAdvancedGatewayAndAlertsSheet: View {
                         Text("Flex").tag("flex")
                     }
 
+                    Picker(String(localized: "Codex Daybreak"), selection: Binding(
+                        get: { st?.codexDaybreak ?? "" },
+                        set: { mode in
+                            guard let client = app.client else { return }
+                            Task { _ = await viewModel.setCodexDaybreak(client: client, daybreak: mode) }
+                        }
+                    )) {
+                        Text(String(localized: "跟随请求")).tag("")
+                        Text(String(localized: "开启")).tag("on")
+                        Text(String(localized: "关闭")).tag("off")
+                    }
+
                     Toggle(String(localized: "Codex 后台异步压缩"), isOn: Binding(
                         get: { st?.codexAsyncCompact ?? false },
                         set: { on in

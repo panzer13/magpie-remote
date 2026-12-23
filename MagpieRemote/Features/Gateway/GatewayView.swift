@@ -2019,9 +2019,19 @@ private struct GatewayModelsSheet: View {
                     HStack(spacing: 10) {
                         GatewayModelIconBadge(model: model)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(model.displayName)
-                                .font(.system(size: 12.5, weight: .medium, design: .monospaced))
-                                .foregroundStyle(isOff ? MagpieTheme.textMuted : MagpieTheme.textPrimary)
+                            HStack(spacing: 5) {
+                                Text(model.displayName)
+                                    .font(.system(size: 12.5, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(isOff ? MagpieTheme.textMuted : MagpieTheme.textPrimary)
+                                if model.unticked == true {
+                                    Text(String(localized: "已取消勾选"))
+                                        .font(.system(size: 9.5, weight: .semibold))
+                                        .foregroundStyle(MagpieTheme.textMuted)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(MagpieTheme.cardSecondary, in: Capsule())
+                                }
+                            }
                             Text(model.id)
                                 .font(.system(size: 10, design: .monospaced))
                                 .foregroundStyle(MagpieTheme.textMuted)
