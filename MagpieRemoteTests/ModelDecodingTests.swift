@@ -150,24 +150,69 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(quotas.count, 1)
         XCTAssertEqual(quotas[0].windows?.first?.percentUsed, 45.5)
 
-        // upstream sends used as a 0–100 percentage already: a low real usage
-        // (e.g. ZCode at 1%) must stay 1, not be rescaled to 100 (#percent-scale)
-        let lowQuotaJson = """
+        // 上游 QuotaWindow.Used 已是 0–100 百分比，低用量不放大、越界值裁剪到 0...100
+        let boundaryQuotaJson = """
         [
           {
             "provider": "zcode",
             "name": "ZCode",
             "windows": [
               {"name": "30 days", "used": 1.0, "remaining": 99.0},
-              {"name": "MCP", "used": 0.7, "remaining": 99.3}
+              {"name": "MCP", "used": 0.7, "remaining": 99.3},
+              {"name": "Over", "used": 120.0},
+              {"name": "Negative", "used": -5.0},
+              {"name": "Missing"}
             ]
           }
         ]
         """.data(using: .utf8)!
 
-        let lowQuotas = try JSONDecoder().decode([QuotaItemDTO].self, from: lowQuotaJson)
-        XCTAssertEqual(lowQuotas[0].windows?.first?.percentUsed, 1.0)
-        XCTAssertEqual(lowQuotas[0].windows?.last?.percentUsed, 0.7)
+        let boundaryQuotas = try JSONDecoder().decode([QuotaItemDTO].self, from: boundaryQuotaJson)
+        let boundaryWindows = try XCTUnwrap(boundaryQuotas.first?.windows)
+        XCTAssertEqual(boundaryWindows.map(\.percentUsed), [1.0, 0.7, 100.0, 0.0, 0.0])
+
+        // 路由试算预览 GroupPlanRowDTO.used 同样是 0–100 百分比
+        let planJson = """
+        {
+          "routing": "smart",
+          "rows": [
+            {"provider": "zcode", "known": true, "used": 1.0},
+            {"provider": "zcode", "known": true, "used": 0.7},
+            {"provider": "zcode", "known": true, "used": 120.0},
+            {"provider": "zcode", "known": true, "used": -5.0}
+          ]
+        }
+        """.data(using: .utf8)!
+        let plan = try JSONDecoder().decode(GroupPlanDTO.self, from: planJson)
+        XCTAssertEqual(plan.rows.compactMap(\.percentUsed), [1.0, 0.7, 100.0, 0.0])
+
+        // 配额历史对齐上游 QuotaHistory（lines[].points[].left，已为 0–100 剩余百分比）
+        let historyJson = """
+        [
+          {
+            "provider": "codex",
+            "user": "alice@example.com",
+            "lines": [
+              {
+                "name": "5 hours",
+                "points": [
+                  {"at": "2026-12-19T12:00:00Z", "left": 99.3},
+                  {"at": "2026-12-19T12:10:00Z", "left": 0.7},
+                  {"at": "2026-12-19T12:20:00Z", "left": 120.0},
+                  {"at": "2026-12-19T12:30:00Z", "left": -5.0}
+                ]
+              }
+            ]
+          }
+        ]
+        """.data(using: .utf8)!
+        let history = try JSONDecoder().decode([QuotaHistoryDTO].self, from: historyJson)
+        XCTAssertEqual(history.count, 1)
+        XCTAssertEqual(history[0].provider, "codex")
+        XCTAssertEqual(history[0].user, "alice@example.com")
+        let line = try XCTUnwrap(history[0].lines?.first)
+        XCTAssertEqual(line.name, "5 hours")
+        XCTAssertEqual(line.points?.compactMap(\.percentLeft), [99.3, 0.7, 100.0, 0.0])
     }
 
     func testDecodeSessions() throws {

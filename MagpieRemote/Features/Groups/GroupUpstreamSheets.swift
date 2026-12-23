@@ -873,8 +873,7 @@ struct GroupPlanPreviewBlock: View {
         if let ctx = row.context, ctx > 0, plan?.routing == "fit" {
             return UsageDTO.formatTokens(ctx)
         }
-        if row.known == true, let used = row.used {
-            let pct = used <= 1.0 ? used * 100.0 : used
+        if row.known == true, let pct = row.percentUsed {
             return String(localized: "已用 \(Int(pct.rounded()))%")
         }
         if row.free == true {
