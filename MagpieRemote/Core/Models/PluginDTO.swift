@@ -10,6 +10,8 @@ struct PluginsResponseDTO: Codable, Sendable {
     var registry: PluginRegistryDTO?
     var leftovers: [PluginLeftoverDTO]?
     var jsRoutings: [JSRoutingDTO]?
+    /// 各插件当前正在等待响应的 registry/git 主机（`spec -> host`）。
+    var waiting: [String: String]?
     var error: String?
 
     init(
@@ -21,6 +23,7 @@ struct PluginsResponseDTO: Codable, Sendable {
         registry: PluginRegistryDTO? = nil,
         leftovers: [PluginLeftoverDTO]? = nil,
         jsRoutings: [JSRoutingDTO]? = nil,
+        waiting: [String: String]? = nil,
         error: String? = nil
     ) {
         self.plugins = plugins
@@ -31,6 +34,7 @@ struct PluginsResponseDTO: Codable, Sendable {
         self.registry = registry
         self.leftovers = leftovers
         self.jsRoutings = jsRoutings
+        self.waiting = waiting
         self.error = error
     }
 
@@ -44,11 +48,12 @@ struct PluginsResponseDTO: Codable, Sendable {
         self.registry = try? container.decodeIfPresent(PluginRegistryDTO.self, forKey: .registry)
         self.leftovers = try? container.decodeIfPresent([PluginLeftoverDTO].self, forKey: .leftovers)
         self.jsRoutings = try? container.decodeIfPresent([JSRoutingDTO].self, forKey: .jsRoutings)
+        self.waiting = try? container.decodeIfPresent([String: String].self, forKey: .waiting)
         self.error = try? container.decodeIfPresent(String.self, forKey: .error)
     }
 
     enum CodingKeys: String, CodingKey {
-        case plugins, bun, bunVersion, mirror, picker, registry, leftovers, jsRoutings, error
+        case plugins, bun, bunVersion, mirror, picker, registry, leftovers, jsRoutings, waiting, error
     }
 }
 
@@ -256,6 +261,30 @@ struct PluginListingDTO: Codable, Sendable, Identifiable {
         if let en = summary?["en"], !en.isEmpty { return en }
         if let description = npm?.description, !description.isEmpty { return description }
         return ""
+    }
+
+    /// 对齐上游 `riskmark.js` 的安装前封号风险提示：内置已知插件即使服务端未返回 `risk: true` 也标注风险。
+    private static let knownRiskyPackages: [String: String] = [
+        "opencode-teleagent-auth": String(localized: "TeleAgent 曾封禁通过插件反代使用的账号，请使用可承受损失的账号。"),
+        "@johorion/magpie-teleagent": String(localized: "TeleAgent 曾封禁通过插件反代使用的账号，请使用可承受损失的账号。"),
+        "@magpie-community/opencode-agy-cli-auth": String(localized: "Google 可能封禁在其他 Agent 中使用的 Antigravity 账号，请使用可承受损失的账号。"),
+        "@magpie-community/opencode-agy-tui-auth": String(localized: "Google 可能封禁在其他 Agent 中使用的 Antigravity 账号，请使用可承受损失的账号。"),
+        "@magpie-community/opencode-commandcode-auth": String(localized: "Go 计划通过非公开接口接入，可能被视为违反条款而封号，请使用可承受损失的账号。"),
+        "@magpie-community/opencode-factory-auth": String(localized: "Factory 仅向自家 Droid CLI 提供该服务，模拟客户端调用可能触发封号。"),
+        "@magpie-community/opencode-mimo-auth": String(localized: "小米仅向自家 MiMo 应用提供该服务，模拟客户端调用可能触发封号。"),
+        "@magpie-community/opencode-qoder-auth": String(localized: "Qoder 无公开 API，模拟桌面端签名请求可能被视为第三方调用而封号。"),
+        "@magpie-community/opencode-workbuddy-auth": String(localized: "腾讯可能封禁在 WorkBuddy 之外使用的账号，请使用可承受损失的账号。"),
+        "@magpie-community/opencode-zcode-auth": String(localized: "智谱可能封禁在 ZCode 应用之外使用的 Start Plan 账号（405 / 3012）。"),
+        "@magpie-community/opencode-zed-auth": String(localized: "Zed 仅向自家编辑器提供该模型服务，模拟编辑器请求可能触发封号。")
+    ]
+
+    var effectiveRiskNote: String? {
+        if let known = Self.knownRiskyPackages[packageName] { return known }
+        if risk == true {
+            if let riskNote, !riskNote.isEmpty { return riskNote }
+            return String(localized: "插件作者提示该服务商可能封禁在官方应用外使用的账号。")
+        }
+        return nil
     }
 
     var kindLabel: String? {

@@ -16,6 +16,8 @@ struct GatewayView: View {
     @State private var limitTarget: GatewayLimitTarget?
     @State private var mcpTargetKeyID: String?
     @State private var aliasesTargetKeyID: String?
+    @State private var effortsTargetKeyID: String?
+    @State private var skydiveTargetKeyID: String?
     @State private var selectedCall: GatewayCallDTO?
     @State private var connectFlavor = "openai"
     @State private var connectModel = ""
@@ -85,7 +87,7 @@ struct GatewayView: View {
                     } else {
                         LazyVStack(spacing: 10) {
                             ForEach(filteredKeys) { key in
-                                GatewayKeyCard(key: key, currency: app.currency, usageHidden: viewModel.usageHidden, onToggle: { turnOn in
+                                GatewayKeyCard(key: key, currency: app.currency, usageHidden: viewModel.usageHidden, showSkydiveMenu: app.state?.settings?.skydive == true || (key.skydiveMinutes ?? 0) > 0, onToggle: { turnOn in
                                     if let client = app.client {
                                         Task { await viewModel.toggle(client: client, id: key.id, turnOn: turnOn) }
                                     }
@@ -107,6 +109,10 @@ struct GatewayView: View {
                                     mcpTargetKeyID = key.id
                                 }, onAliases: {
                                     aliasesTargetKeyID = key.id
+                                }, onEfforts: {
+                                    effortsTargetKeyID = key.id
+                                }, onSkydive: {
+                                    skydiveTargetKeyID = key.id
                                 }, onDelete: {
                                     if let client = app.client {
                                         Task { _ = await viewModel.delete(client: client, id: key.id) }
@@ -202,6 +208,38 @@ struct GatewayView: View {
             )) {
                 if let keyID = aliasesTargetKeyID {
                     GatewayKeyAliasesSheet(keyID: keyID, viewModel: viewModel)
+                }
+            }
+            .sheet(isPresented: Binding(
+                get: { effortsTargetKeyID != nil },
+                set: { if !$0 { effortsTargetKeyID = nil } }
+            )) {
+                if let keyID = effortsTargetKeyID,
+                   let target = viewModel.keys.first(where: { $0.id == keyID }) {
+                    GatewayKeyEffortsSheet(
+                        keyName: target.displayName,
+                        initialMin: target.effortMin ?? "",
+                        initialMax: target.effortMax ?? ""
+                    ) { minVal, maxVal in
+                        guard let client = app.client else { return false }
+                        return await viewModel.setEfforts(client: client, keyID: keyID, effortMin: minVal, effortMax: maxVal)
+                    }
+                }
+            }
+            .sheet(isPresented: Binding(
+                get: { skydiveTargetKeyID != nil },
+                set: { if !$0 { skydiveTargetKeyID = nil } }
+            )) {
+                if let keyID = skydiveTargetKeyID,
+                   let target = viewModel.keys.first(where: { $0.id == keyID }) {
+                    GatewayKeySkydiveSheet(
+                        keyName: target.displayName,
+                        initialMinutes: target.skydiveMinutes ?? 0,
+                        usedMinutes: target.skydiveUsed
+                    ) { minutes in
+                        guard let client = app.client else { return false }
+                        return await viewModel.setSkydiveMinutes(client: client, keyID: keyID, minutes: minutes)
+                    }
                 }
             }
             .overlay {
@@ -1576,6 +1614,7 @@ private struct GatewayKeyCard: View {
     let key: GatewayKeyDTO
     var currency: MagpieCurrency = .usd
     var usageHidden: Bool = false
+    var showSkydiveMenu: Bool = false
     let onToggle: (Bool) -> Void
     let onCopy: () -> Void
     let onRotate: () -> Void
@@ -1584,7 +1623,24 @@ private struct GatewayKeyCard: View {
     let onMemory: (Bool) -> Void
     let onMCP: () -> Void
     let onAliases: () -> Void
+    let onEfforts: () -> Void
+    let onSkydive: () -> Void
     let onDelete: () -> Void
+
+    private var effortBadgeText: String? {
+        let minVal = key.effortMin?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let maxVal = key.effortMax?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if minVal.isEmpty && maxVal.isEmpty { return nil }
+        if !minVal.isEmpty && !maxVal.isEmpty {
+            return minVal == maxVal
+                ? String(localized: "推理强度：\(minVal)")
+                : String(localized: "推理强度：\(minVal)–\(maxVal)")
+        }
+        if !minVal.isEmpty {
+            return String(localized: "推理强度：最低 \(minVal)")
+        }
+        return String(localized: "推理强度：最高 \(maxVal)")
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -1755,6 +1811,33 @@ private struct GatewayKeyCard: View {
                         }
                         .buttonStyle(.plain)
                     }
+
+                    if let effortBadgeText {
+                        Button(action: onEfforts) {
+                            Text(effortBadgeText)
+                                .font(.system(size: 9, weight: .medium))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(MagpieTheme.accentSoft)
+                                .foregroundStyle(MagpieTheme.accent)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if let mins = key.skydiveMinutes, mins > 0 {
+                        Button(action: onSkydive) {
+                            let label = key.skydiveUsed.map { "Skydive \($0)/\(mins)m" } ?? "Skydive \(mins)m"
+                            Text(label)
+                                .font(.system(size: 9, weight: .medium))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background((key.skydiveUsed ?? 0) >= mins ? MagpieTheme.amberSoft : MagpieTheme.cyan.opacity(0.14))
+                                .foregroundStyle((key.skydiveUsed ?? 0) >= mins ? MagpieTheme.amber : MagpieTheme.cyan)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
 
@@ -1813,6 +1896,16 @@ private struct GatewayKeyCard: View {
                 Button(action: onAliases) {
                     Label(String(localized: "模型名称别名…"), systemImage: "tag")
                 }
+
+                Button(action: onEfforts) {
+                    Label(String(localized: "推理强度范围…"), systemImage: "dial.medium")
+                }
+
+                if showSkydiveMenu {
+                    Button(action: onSkydive) {
+                        Label(String(localized: "Skydive 每日时长…"), systemImage: "timer")
+                    }
+                }
             }
             Button(action: onRotate) {
                 Label(String(localized: "轮换 Key"), systemImage: "arrow.triangle.2.circlepath")
@@ -1820,6 +1913,178 @@ private struct GatewayKeyCard: View {
             Divider()
             Button(role: .destructive, action: onDelete) {
                 Label(String(localized: "删除密钥"), systemImage: "trash")
+            }
+        }
+    }
+}
+
+// MARK: - 推理强度范围设置
+private struct GatewayKeyEffortsSheet: View {
+    let keyName: String
+    let initialMin: String
+    let initialMax: String
+    let onSave: (String, String) async -> Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var minEffort = ""
+    @State private var maxEffort = ""
+    @State private var saving = false
+    @State private var primed = false
+
+    private static let levels: [(id: String, label: String)] = [
+        ("", String(localized: "不限")),
+        ("minimal", "minimal"),
+        ("low", "low"),
+        ("medium", "medium"),
+        ("high", "high"),
+        ("xhigh", "xhigh"),
+        ("max", "max")
+    ]
+
+    private func rank(_ id: String) -> Int? {
+        guard !id.isEmpty else { return nil }
+        return Self.levels.firstIndex { $0.id == id }
+    }
+
+    private var allowedMin: [(id: String, label: String)] {
+        guard let maxRank = rank(maxEffort) else { return Self.levels }
+        return Self.levels.enumerated().compactMap { $0.offset == 0 || $0.offset <= maxRank ? $0.element : nil }
+    }
+
+    private var allowedMax: [(id: String, label: String)] {
+        guard let minRank = rank(minEffort) else { return Self.levels }
+        return Self.levels.enumerated().compactMap { $0.offset == 0 || $0.offset >= minRank ? $0.element : nil }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker(String(localized: "最低推理强度"), selection: $minEffort) {
+                        ForEach(allowedMin, id: \.id) { item in
+                            Text(item.label).tag(item.id)
+                        }
+                    }
+                    Picker(String(localized: "最高推理强度"), selection: $maxEffort) {
+                        ForEach(allowedMax, id: \.id) { item in
+                            Text(item.label).tag(item.id)
+                        }
+                    }
+                } header: {
+                    Text(keyName)
+                } footer: {
+                    Text(String(localized: "超出范围的请求会被自动夹紧到边界档位；留空「不限」表示不限制该端。"))
+                }
+            }
+            .navigationTitle(String(localized: "推理强度范围"))
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                guard !primed else { return }
+                primed = true
+                minEffort = initialMin
+                maxEffort = initialMax
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "取消")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        saving = true
+                        Task {
+                            let ok = await onSave(minEffort, maxEffort)
+                            saving = false
+                            if ok { dismiss() }
+                        }
+                    } label: {
+                        if saving { ProgressView().controlSize(.small) }
+                        else { Text(String(localized: "保存")).fontWeight(.semibold) }
+                    }
+                    .disabled(saving)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Skydive 每日分钟上限
+private struct GatewayKeySkydiveSheet: View {
+    let keyName: String
+    let initialMinutes: Int
+    let usedMinutes: Int?
+    let onSave: (Int) async -> Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var minutesText = ""
+    @State private var errorMessage: String?
+    @State private var saving = false
+    @State private var primed = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack {
+                        Text(String(localized: "每日分钟上限"))
+                        Spacer()
+                        TextField(String(localized: "0 表示不限"), text: $minutesText)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .font(.system(.subheadline, design: .monospaced))
+                            .frame(maxWidth: 120)
+                        Text(String(localized: "分钟"))
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    }
+                    if let usedMinutes {
+                        LabeledContent(String(localized: "今日已用"), value: String(localized: "\(usedMinutes) 分钟"))
+                    }
+                } header: {
+                    Text(keyName)
+                } footer: {
+                    Text(String(localized: "限制该密钥每天可进行的 Skydive 总时长（设为 0 表示不限）。"))
+                }
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage).font(.caption).foregroundStyle(MagpieTheme.red)
+                    }
+                }
+            }
+            .navigationTitle(String(localized: "Skydive 每日时长"))
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                guard !primed else { return }
+                primed = true
+                minutesText = initialMinutes > 0 ? "\(initialMinutes)" : ""
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "取消")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        let trimmed = minutesText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let mins: Int
+                        if trimmed.isEmpty {
+                            mins = 0
+                        } else if let n = Int(trimmed), n >= 0 {
+                            mins = n
+                        } else {
+                            errorMessage = String(localized: "请输入大于或等于 0 的整数分钟数。")
+                            return
+                        }
+                        saving = true
+                        errorMessage = nil
+                        Task {
+                            let ok = await onSave(mins)
+                            saving = false
+                            if ok { dismiss() }
+                        }
+                    } label: {
+                        if saving { ProgressView().controlSize(.small) }
+                        else { Text(String(localized: "保存")).fontWeight(.semibold) }
+                    }
+                    .disabled(saving)
+                }
             }
         }
     }

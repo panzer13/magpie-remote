@@ -511,6 +511,7 @@ struct SettingsCloudSyncSheet: View {
     @State private var region = ""
     @State private var branch = ""
     @State private var container = ""
+    @State private var userAgent = ""
     @State private var syncKeys = true
     @State private var syncAgents = true
     @State private var syncLibrary = true
@@ -557,6 +558,17 @@ struct SettingsCloudSyncSheet: View {
                             TextField(String(localized: "分支（默认 main）"), text: $branch)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
+                        }
+
+                        if kind == "s3" || kind == "webdav" {
+                            TextField(
+                                kind == "s3"
+                                    ? String(localized: "自定义 User-Agent（如 rclone/v1.71.0）")
+                                    : String(localized: "自定义 User-Agent（如 Zotero/8.0）"),
+                                text: $userAgent
+                            )
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
                         }
 
                         TextField(
@@ -673,7 +685,7 @@ struct SettingsCloudSyncSheet: View {
                             if let err = status?.error, !err.isEmpty {
                                 Text(err).font(.caption).foregroundStyle(MagpieTheme.red)
                             }
-                            if let n = status?.notice, !n.isEmpty {
+                            if let n = status?.notice?.summaryText, !n.isEmpty {
                                 Text(n).font(.caption).foregroundStyle(MagpieTheme.textSecondary)
                             }
                         }
@@ -729,6 +741,7 @@ struct SettingsCloudSyncSheet: View {
         region = s.region ?? ""
         branch = s.branch ?? ""
         container = s.container ?? ""
+        userAgent = s.userAgent ?? ""
         syncKeys = s.keys ?? true
         syncAgents = s.agents ?? true
         syncLibrary = s.library ?? true
@@ -758,6 +771,9 @@ struct SettingsCloudSyncSheet: View {
         if !region.isEmpty { b["region"] = region }
         if !branch.isEmpty { b["branch"] = branch }
         if !container.isEmpty { b["container"] = container }
+        if kind == "s3" || kind == "webdav" {
+            b["userAgent"] = userAgent.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         return b
     }
 

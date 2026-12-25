@@ -1194,7 +1194,20 @@ final class UpstreamParitySyncTests: XCTestCase {
         XCTAssertEqual(provider.imageSide, 2048)
         XCTAssertEqual(provider.limitRestCap, 60)
         XCTAssertEqual(provider.retryInPlaceOff, true)
-        XCTAssertEqual(provider.servedCheck, true)
+        XCTAssertEqual(provider.servedCheck?.isAvailable, true)
+        XCTAssertEqual(provider.servedCheck?.count, 1)
+
+        // 新版上游 servedCheck 为 Int（可检测账号数），兼容 0 / 2 与旧版 false，非法类型仍报错
+        let servedInt = try JSONDecoder().decode(ProviderDTO.self, from: Data(#"{"id":"codex","name":"Codex","servedCheck":2}"#.utf8))
+        XCTAssertEqual(servedInt.servedCheck?.count, 2)
+        XCTAssertEqual(servedInt.servedCheck?.isAvailable, true)
+        let servedZero = try JSONDecoder().decode(ProviderDTO.self, from: Data(#"{"id":"codex","name":"Codex","servedCheck":0}"#.utf8))
+        XCTAssertEqual(servedZero.servedCheck?.count, 0)
+        XCTAssertEqual(servedZero.servedCheck?.isAvailable, false)
+        let servedFalse = try JSONDecoder().decode(ProviderDTO.self, from: Data(#"{"id":"codex","name":"Codex","servedCheck":false}"#.utf8))
+        XCTAssertEqual(servedFalse.servedCheck?.count, 0)
+        XCTAssertEqual(servedFalse.servedCheck?.isAvailable, false)
+        XCTAssertThrowsError(try JSONDecoder().decode(ProviderDTO.self, from: Data(#"{"id":"codex","name":"Codex","servedCheck":"yes"}"#.utf8)))
         XCTAssertEqual(provider.models?.first?.whole, 131_072)
         XCTAssertEqual(provider.models?.first?.peakHours?.now, true)
 
@@ -1369,5 +1382,165 @@ final class UpstreamParitySyncTests: XCTestCase {
         XCTAssertEqual(cap.used, 5000)
         let gm = try JSONDecoder().decode(GatewayModelDTO.self, from: Data(#"{"id":"m1","unticked":true}"#.utf8))
         XCTAssertEqual(gm.unticked, true)
+    }
+
+    // MARK: - 12. 上游 v0.1.7217..v0.1.7577 P0 契约与备份插件确认流测试
+
+    func testUpstreamV7577P0ContractsAndBackupPlugins() throws {
+        // Backup export / look / import (PascalCase & camelCase)
+        let exportDTO = try JSONDecoder().decode(
+            BackupExportResultDTO.self,
+            from: Data(#"{"path":"~/Downloads/magpie.bak","pluginsLeft":["./local-plugin"]}"#.utf8)
+        )
+        XCTAssertEqual(exportDTO.pluginsLeft, ["./local-plugin"])
+
+        let lookDTO = try JSONDecoder().decode(
+            BackupLookResultDTO.self,
+            from: Data(#"{"plugins":["@community/demo","github:alice/plugin"]}"#.utf8)
+        )
+        XCTAssertEqual(lookDTO.plugins, ["@community/demo", "github:alice/plugin"])
+
+        let importDTO = try JSONDecoder().decode(
+            BackupImportResultDTO.self,
+            from: Data(#"{"Plugins":["@community/demo"],"PluginErrors":{"github:alice/plugin":"timeout"},"PluginsSkipped":["@community/other"],"PluginsLeft":["./local-plugin"]}"#.utf8)
+        )
+        XCTAssertEqual(importDTO.plugins, ["@community/demo"])
+        XCTAssertEqual(importDTO.pluginErrors?["github:alice/plugin"], "timeout")
+        XCTAssertEqual(importDTO.pluginsSkipped, ["@community/other"])
+        XCTAssertEqual(importDTO.pluginsLeft, ["./local-plugin"])
+
+        // ProviderDTO & ProviderSaveRequest new optional fields
+        let providerJSON = #"""
+        {
+          "id": "claude",
+          "name": "CC",
+          "displayName": "CC",
+          "vendorName": "Claude",
+          "rateRestOff": true,
+          "takesLimitRestOff": true,
+          "onlyAgents": ["claude"],
+          "accountWindowPaces": {"alice": {"5h": true}},
+          "keyList": [{"id": "k1", "capHeld": {"used": 0.4, "cap": 0.9, "pace": true}}]
+        }
+        """#.data(using: .utf8)!
+        let provider = try JSONDecoder().decode(ProviderDTO.self, from: providerJSON)
+        XCTAssertEqual(provider.displayName, "CC")
+        XCTAssertEqual(provider.vendorName, "Claude")
+        XCTAssertEqual(provider.rateRestOff, true)
+        XCTAssertEqual(provider.takesLimitRestOff, true)
+        XCTAssertEqual(provider.onlyAgents, ["claude"])
+        XCTAssertEqual(provider.accountWindowPaces?["alice"]?["5h"], true)
+        XCTAssertEqual(provider.keyList?.first?.capHeld?.pace, true)
+
+        let saveReq = ProviderSaveRequest(id: "claude", displayName: "CC", isNew: false, rateRestOff: true)
+        let saveObj = try XCTUnwrap(try JSONSerialization.jsonObject(with: try JSONEncoder().encode(saveReq)) as? [String: Any])
+        XCTAssertEqual(saveObj["displayName"] as? String, "CC")
+        XCTAssertEqual(saveObj["rateRestOff"] as? Bool, true)
+
+        // GatewayKeyDTO new optional fields
+        let keyJSON = #"""
+        {"id":"k1","name":"Team","skydiveMinutes":30,"skydiveUsed":12,"effortMin":"low","effortMax":"medium"}
+        """#.data(using: .utf8)!
+        let key = try JSONDecoder().decode(GatewayKeyDTO.self, from: keyJSON)
+        XCTAssertEqual(key.skydiveMinutes, 30)
+        XCTAssertEqual(key.skydiveUsed, 12)
+        XCTAssertEqual(key.effortMin, "low")
+        XCTAssertEqual(key.effortMax, "medium")
+
+        // DavSyncStatusDTO userAgent + Notice object & legacy string compatibility
+        let davObjJSON = #"""
+        {"on":true,"kind":"s3","userAgent":"rclone/v1.71.0","notice":{"at":"2026-12-25T01:00:00Z","here":["providers"],"restored":true}}
+        """#.data(using: .utf8)!
+        let davObj = try JSONDecoder().decode(DavSyncStatusDTO.self, from: davObjJSON)
+        XCTAssertEqual(davObj.userAgent, "rclone/v1.71.0")
+        XCTAssertEqual(davObj.notice?.here, ["providers"])
+        XCTAssertEqual(davObj.notice?.restored, true)
+        XCTAssertNotNil(davObj.notice?.summaryText)
+
+        let davLegacyJSON = #"""
+        {"on":true,"kind":"webdav","notice":"Synced with server"}
+        """#.data(using: .utf8)!
+        let davLegacy = try JSONDecoder().decode(DavSyncStatusDTO.self, from: davLegacyJSON)
+        XCTAssertEqual(davLegacy.notice?.summaryText, "Synced with server")
+    }
+
+    // MARK: - 13. 上游 v0.1.7217..v0.1.7577 P1 特性回归测试
+
+    func testUpstreamV7577P1ProvidersGroupsAndSessions() throws {
+        // Provider shownName & KeyRestDTO xAI conversation hold
+        let provJSON = #"""
+        {
+          "id": "xai",
+          "name": "Grok",
+          "displayName": "Grok-Work",
+          "vendorName": "xAI",
+          "keyList": [{
+            "id": "k1",
+            "rest": {
+              "why": "xAI refused conversation",
+              "by": "conversation",
+              "conversations": 3,
+              "vendor": "xAI",
+              "until": "2026-12-25T10:00:00Z",
+              "key": "xai:k1"
+            }
+          }]
+        }
+        """#.data(using: .utf8)!
+        let prov = try JSONDecoder().decode(ProviderDTO.self, from: provJSON)
+        XCTAssertEqual(prov.shownName, "Grok-Work")
+        XCTAssertEqual(prov.keyList?.first?.rest?.by, "conversation")
+        XCTAssertEqual(prov.keyList?.first?.rest?.conversations, 3)
+        XCTAssertEqual(prov.keyList?.first?.rest?.vendor, "xAI")
+
+        // Groups media models & kindLabel
+        let groupsJSON = #"""
+        {
+          "groups": [
+            {"id": "tts", "name": "TTS Pool", "members": ["openai/tts-1"], "disabled": true}
+          ],
+          "media": [
+            {"id": "openai/tts-1", "name": "TTS 1", "makes": "speech"},
+            {"id": "openai/text-embedding-3-small", "serves": "embedding"}
+          ]
+        }
+        """#.data(using: .utf8)!
+        let groups = try JSONDecoder().decode(GroupsResponseDTO.self, from: groupsJSON)
+        XCTAssertEqual(groups.groups.first?.disabled, true)
+        XCTAssertEqual(groups.media?.count, 2)
+        XCTAssertEqual(groups.media?[0].kindLabel, "语音合成")
+        XCTAssertEqual(groups.media?[1].kindLabel, "嵌入")
+
+        // Sessions all-agents composite selectionKey prevents ID collisions
+        let s1 = try JSONDecoder().decode(SessionManageItemDTO.self, from: Data(#"{"agent":"claude","id":"same-id"}"#.utf8))
+        let s2 = try JSONDecoder().decode(SessionManageItemDTO.self, from: Data(#"{"agent":"codex","id":"same-id"}"#.utf8))
+        XCTAssertNotEqual(s1.selectionKey, s2.selectionKey)
+        XCTAssertEqual(s1.selectionKey, "claude|same-id")
+        XCTAssertEqual(s2.selectionKey, "codex|same-id")
+
+        let hit = try JSONDecoder().decode(SessionManageSearchHitDTO.self, from: Data(#"{"agent":"claude","id":"same-id","match":"fix"}"#.utf8))
+        XCTAssertEqual(hit.selectionKey, "claude|same-id")
+    }
+
+    // MARK: - 14. 上游 v0.1.7217..v0.1.7577 P2 插件等待主机与封号风险标记
+
+    func testUpstreamV7577P2PluginsWaitingAndRiskMarks() throws {
+        let pluginsJSON = #"""
+        {"plugins":[],"waiting":{"@community/slow":"registry.npmjs.org"}}
+        """#.data(using: .utf8)!
+        let resp = try JSONDecoder().decode(PluginsResponseDTO.self, from: pluginsJSON)
+        XCTAssertEqual(resp.waiting?["@community/slow"], "registry.npmjs.org")
+
+        let tele = PluginListingDTO(packageName: "opencode-teleagent-auth", name: "TeleAgent")
+        XCTAssertNotNil(tele.effectiveRiskNote)
+
+        let ownRisky = PluginListingDTO(packageName: "@magpie-community/opencode-zcode-auth", name: "ZCode")
+        XCTAssertNotNil(ownRisky.effectiveRiskNote)
+
+        let safe = PluginListingDTO(packageName: "@community/plain-tool", name: "Plain Tool")
+        XCTAssertNil(safe.effectiveRiskNote)
+
+        let customRisk = PluginListingDTO(packageName: "@community/custom", name: "Custom", risk: true, riskNote: "Custom warning")
+        XCTAssertEqual(customRisk.effectiveRiskNote, "Custom warning")
     }
 }

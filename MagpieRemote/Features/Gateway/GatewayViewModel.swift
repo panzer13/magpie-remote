@@ -569,6 +569,53 @@ final class GatewayViewModel {
         }
     }
 
+    /// 设置网关密钥允许的推理强度范围（`POST /api/caller-keys/efforts-key`，空串表示不限）。
+    func setEfforts(client: MagpieAPIClient, keyID: String, effortMin: String, effortMax: String) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct Body: Encodable {
+                var key: String
+                var effortMin: String
+                var effortMax: String
+            }
+            let res: GatewayKeysResponseDTO = try await client.send(
+                .post("/api/caller-keys/efforts-key", body: Body(key: keyID, effortMin: effortMin, effortMax: effortMax)),
+                as: GatewayKeysResponseDTO.self
+            )
+            self.keys = res.keys
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    /// 设置网关密钥每天可用的 Skydive 分钟上限（`POST /api/caller-keys/skydive-key`，0 表示不限）。
+    func setSkydiveMinutes(client: MagpieAPIClient, keyID: String, minutes: Int) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct Body: Encodable {
+                var key: String
+                var skydiveMinutes: Int
+            }
+            let res: GatewayKeysResponseDTO = try await client.send(
+                .post("/api/caller-keys/skydive-key", body: Body(key: keyID, skydiveMinutes: minutes)),
+                as: GatewayKeysResponseDTO.self
+            )
+            self.keys = res.keys
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
     func toggle(client: MagpieAPIClient, id: String, turnOn: Bool) async {
         let action = turnOn ? "on-key" : "off-key"
         do {

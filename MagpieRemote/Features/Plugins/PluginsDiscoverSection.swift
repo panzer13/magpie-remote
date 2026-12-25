@@ -482,6 +482,22 @@ struct PluginsDiscoverSection: View {
                     .overlay(Capsule().stroke(MagpieTheme.borderSubtle, lineWidth: 0.75))
                 }
 
+                if listing.effectiveRiskNote != nil {
+                    Text(String(localized: "封号风险"))
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(MagpieTheme.amber)
+                        .padding(.horizontal, 5.5)
+                        .padding(.vertical, 1.5)
+                        .background(MagpieTheme.amberSoft, in: Capsule())
+                }
+
+                if let waitHost = viewModel.waitingHosts[listing.packageName], !waitHost.isEmpty {
+                    Text(String(localized: "等待 \(waitHost)…"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(MagpieTheme.textMuted)
+                        .lineLimit(1)
+                }
+
                 if let version = listing.npm?.version, !version.isEmpty {
                     Text("v\(version)")
                         .font(.system(size: 10.5, design: .monospaced))

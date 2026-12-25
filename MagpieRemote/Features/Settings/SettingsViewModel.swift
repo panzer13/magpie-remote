@@ -645,6 +645,41 @@ final class SettingsViewModel {
         }
     }
 
+    /// 预检备份文件中待新安装的插件列表（`POST /api/backup/look`，不写入任何配置）。
+    /// 返回 `.unsupported` 表示连接的是旧版服务端，没有预检接口。
+    enum BackupLookOutcome: Sendable {
+        case plugins([String])
+        case unsupported
+        case failed
+    }
+
+    func lookBackup(
+        client: MagpieAPIClient,
+        base64Data: String,
+        passphrase: String
+    ) async -> BackupLookOutcome {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let Data: String
+                let Pass: String
+            }
+            let res = try await client.send(
+                try Endpoint.post("/api/backup/look", body: Body(Data: base64Data, Pass: passphrase)),
+                as: BackupLookResultDTO.self,
+                timeout: 60
+            )
+            return .plugins(res.plugins ?? [])
+        } catch APIError.http(let status, _) where status == 404 || status == 405 {
+            return .unsupported
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return .failed
+        }
+    }
+
     func importBackup(
         client: MagpieAPIClient,
         base64Data: String,
@@ -656,7 +691,8 @@ final class SettingsViewModel {
         memory: Bool,
         usage: Bool,
         signIns: Bool,
-        agentFiles: Bool
+        agentFiles: Bool,
+        plugins: [String]? = nil
     ) async -> BackupImportResultDTO? {
         isSaving = true
         errorMessage = nil
@@ -673,6 +709,7 @@ final class SettingsViewModel {
                 let Usage: Bool
                 let SignIns: Bool
                 let AgentFiles: Bool
+                let Plugins: [String]?
             }
             let body = Body(
                 Data: base64Data,
@@ -684,7 +721,8 @@ final class SettingsViewModel {
                 Memory: memory,
                 Usage: usage,
                 SignIns: signIns,
-                AgentFiles: agentFiles
+                AgentFiles: agentFiles,
+                Plugins: plugins
             )
             let data = try await client.sendData(try Endpoint.post("/api/backup/import", body: body), timeout: 120)
             let result = (try? JSONDecoder().decode(BackupImportResultDTO.self, from: data)) ?? BackupImportResultDTO()

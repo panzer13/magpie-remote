@@ -276,6 +276,16 @@ struct PluginsInstalledSection: View {
                 .padding(.leading, 47)
             }
 
+            if let waitHost = viewModel.waitingHosts[plugin.spec] ?? plugin.packageName.flatMap({ viewModel.waitingHosts[$0] }), !waitHost.isEmpty {
+                HStack(spacing: 5) {
+                    ProgressView().controlSize(.mini)
+                    Text(String(localized: "正在等待 \(waitHost)…"))
+                        .font(.caption2)
+                        .foregroundStyle(MagpieTheme.textMuted)
+                }
+                .padding(.leading, 47)
+            }
+
             if let error = plugin.error, !error.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.circle.fill")

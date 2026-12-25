@@ -1069,7 +1069,7 @@ enum RoutingFormat {
         case "smart": return String(localized: "智能")
         case "order": return String(localized: "顺序故障转移")
         case "rotate": return String(localized: "轮询")
-        case "usage": return String(localized: "用量最少")
+        case "usage": return String(localized: "最少使用")
         case "pace": return String(localized: "到期前用完")
         case "weight": return String(localized: "按权重")
         case "fast", "fastest", "speed": return String(localized: "速度优先")
@@ -1123,6 +1123,10 @@ enum RoutingFormat {
 
         if (route.order?.count ?? 0) > 1 {
             let target = route.provider ?? String(localized: "备用席位")
+            if let kind = route.kind?.lowercased(),
+               ["image", "video", "embedding", "rerank", "speech", "transcription"].contains(kind) {
+                return String(localized: "\(agentName) 发起媒体/检索请求 \(modelName)：已从 \(route.order?.count ?? 0) 个可用席位中选择 \(target) 应答（按请求量/顺序/单价排序），耗时 \(latency(route.millis))。")
+            }
             return String(localized: "\(agentName) 请求 \(modelName)：经历首轮故障转移，最终由 \(target) 成功接单，耗时 \(latency(route.millis))。")
         }
 

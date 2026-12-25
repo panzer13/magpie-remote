@@ -22,6 +22,8 @@ final class SessionsManageViewModel {
     var errorMessage: String?
 
     var agents: [SessionManageAgentDTO] { data?.agents ?? [] }
+    var canShowAllAgents: Bool { agents.filter { ($0.count ?? 0) > 0 }.count >= 2 }
+    var allAgentsTotalCount: Int { agents.reduce(0) { $0 + ($1.count ?? 0) } }
     var sessions: [SessionManageItemDTO] { data?.sessions ?? [] }
     var trash: [SessionTrashDTO] { data?.trash ?? [] }
     var recording: Bool { data?.recording ?? false }
@@ -75,6 +77,23 @@ final class SessionsManageViewModel {
     func delete(client: MagpieAPIClient, agent: String, ids: [String]) async {
         guard !ids.isEmpty else { return }
         await post(client, path: "/api/sessions/delete", body: ["agent": agent, "ids": ids])
+    }
+
+    /// 按 `(agent, id)` 选择键分组删除，兼容「全部」跨 Agent 视图。
+    func deleteSelected(client: MagpieAPIClient, keys: [String]) async {
+        var grouped: [String: [String]] = [:]
+        for key in keys {
+            let parts = key.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2 else { continue }
+            let agent = parts[0].isEmpty ? (selectedAgent ?? "") : String(parts[0])
+            let id = String(parts[1])
+            guard !agent.isEmpty, agent != "*", !id.isEmpty else { continue }
+            grouped[agent, default: []].append(id)
+        }
+        for (agent, ids) in grouped {
+            await delete(client: client, agent: agent, ids: ids)
+        }
+        await load(client: client, agent: selectedAgent)
     }
 
     func purgeAll(client: MagpieAPIClient) async {

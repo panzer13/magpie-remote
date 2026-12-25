@@ -1077,6 +1077,13 @@ struct BackupExportResultDTO: Codable, Sendable {
     var signInsMoved: [String]?
     var usage: Int?
     var agentFiles: Int?
+    /// 因来自本地目录或单文件、未被写入备份的插件名称。
+    var pluginsLeft: [String]?
+}
+
+/// `POST /api/backup/look` 的响应：预览导入该备份将新安装的插件列表。
+struct BackupLookResultDTO: Codable, Sendable, Hashable {
+    var plugins: [String]?
 }
 
 /// `POST /api/backup/import` 里的登录恢复摘要（`provider.SignInsResult`）。
@@ -1133,12 +1140,19 @@ struct BackupImportResultDTO: Codable, Sendable, Hashable {
     var needKey: [String]?
     var signIn: [String]?
     var skipped: [String]?
+    /// 本次导入实际安装的插件、安装失败原因、未勾选跳过的插件，以及备份未包含的本地插件。
+    var plugins: [String]?
+    var pluginErrors: [String: String]?
+    var pluginsSkipped: [String]?
+    var pluginsLeft: [String]?
 
     enum CodingKeys: String, CodingKey {
         case added, replaced, profiles, agents, library, memory, usage
         case signIns, signInsLocked, needKey, signIn, skipped
+        case plugins, pluginErrors, pluginsSkipped, pluginsLeft
         case Added, Replaced, Profiles, Agents, Library, Memory, Usage
         case SignIns, SignInsLocked, NeedKey, SignIn, Skipped
+        case Plugins, PluginErrors, PluginsSkipped, PluginsLeft
     }
 
     init(
@@ -1153,7 +1167,11 @@ struct BackupImportResultDTO: Codable, Sendable, Hashable {
         signInsLocked: Bool? = nil,
         needKey: [String]? = nil,
         signIn: [String]? = nil,
-        skipped: [String]? = nil
+        skipped: [String]? = nil,
+        plugins: [String]? = nil,
+        pluginErrors: [String: String]? = nil,
+        pluginsSkipped: [String]? = nil,
+        pluginsLeft: [String]? = nil
     ) {
         self.added = added
         self.replaced = replaced
@@ -1167,6 +1185,10 @@ struct BackupImportResultDTO: Codable, Sendable, Hashable {
         self.needKey = needKey
         self.signIn = signIn
         self.skipped = skipped
+        self.plugins = plugins
+        self.pluginErrors = pluginErrors
+        self.pluginsSkipped = pluginsSkipped
+        self.pluginsLeft = pluginsLeft
     }
 
     init(from decoder: Decoder) throws {
@@ -1183,6 +1205,10 @@ struct BackupImportResultDTO: Codable, Sendable, Hashable {
         self.needKey = (try? c.decodeIfPresent([String].self, forKey: .needKey)) ?? (try? c.decodeIfPresent([String].self, forKey: .NeedKey))
         self.signIn = (try? c.decodeIfPresent([String].self, forKey: .signIn)) ?? (try? c.decodeIfPresent([String].self, forKey: .SignIn))
         self.skipped = (try? c.decodeIfPresent([String].self, forKey: .skipped)) ?? (try? c.decodeIfPresent([String].self, forKey: .Skipped))
+        self.plugins = (try? c.decodeIfPresent([String].self, forKey: .plugins)) ?? (try? c.decodeIfPresent([String].self, forKey: .Plugins))
+        self.pluginErrors = (try? c.decodeIfPresent([String: String].self, forKey: .pluginErrors)) ?? (try? c.decodeIfPresent([String: String].self, forKey: .PluginErrors))
+        self.pluginsSkipped = (try? c.decodeIfPresent([String].self, forKey: .pluginsSkipped)) ?? (try? c.decodeIfPresent([String].self, forKey: .PluginsSkipped))
+        self.pluginsLeft = (try? c.decodeIfPresent([String].self, forKey: .pluginsLeft)) ?? (try? c.decodeIfPresent([String].self, forKey: .PluginsLeft))
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1199,6 +1225,10 @@ struct BackupImportResultDTO: Codable, Sendable, Hashable {
         try c.encodeIfPresent(needKey, forKey: .needKey)
         try c.encodeIfPresent(signIn, forKey: .signIn)
         try c.encodeIfPresent(skipped, forKey: .skipped)
+        try c.encodeIfPresent(plugins, forKey: .plugins)
+        try c.encodeIfPresent(pluginErrors, forKey: .pluginErrors)
+        try c.encodeIfPresent(pluginsSkipped, forKey: .pluginsSkipped)
+        try c.encodeIfPresent(pluginsLeft, forKey: .pluginsLeft)
     }
 }
 

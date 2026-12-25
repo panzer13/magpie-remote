@@ -34,7 +34,18 @@
 - **流畅跟手** — `@Observable` 单向数据流配合分层渲染，120Hz ProMotion 下长列表滚动依然稳定。
 - **安全纯净** — 零第三方依赖；Web Key 与密码保存在系统 Keychain，网络访问仅用原生 `URLSession`。
 
-## 🆕 v0.6.0 更新速览
+## 🆕 v0.7.0 更新速览
+
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7217` → `v0.1.7577`**：
+
+- **解码兼容与契约对齐**：修复 `ProviderDTO.servedCheck`（兼容新版 `Int` 可检测账号数与旧版 `Bool`）和 `DavSyncStatusDTO.notice`（兼容新版对象与旧版字符串），补齐 Providers / Gateway / Groups / Sync 可选契约字段。
+- **备份导入插件确认流**：接入 `POST /api/backup/look` 预检待安装插件列表，支持勾选后导入（兼容旧服务端 404/405 回退），并展示 `plugins`、`pluginsSkipped`、`pluginsLeft` 与 `pluginErrors`。
+- **模型提供商（Providers）**：休眠策略升级为三态（配额或限流 / 仅配额用尽 / 从不休眠）；订阅账号支持自定义 `displayName` 并保留按 `vendorName` 搜索；新增「允许的 Agent」多选（`onlyagents`）、账号窗口「跟随时间节奏（Keep pace）」以及 xAI 拒绝对话提示与「立即重试」（`gateway/unrest`）。
+- **网关密钥（Gateway）**：支持按 Key 配置推理强度范围（`efforts-key`）和 Skydive 每日分钟上限（`skydive-key`），并在卡片展示对应徽章。
+- **路由组与会话管理**：停用的用户路由组默认折叠；成员选择器合并媒体/检索模型并标注用途；规则编辑器支持一键插入 Token 限额暂停规则模板；会话管理支持「全部」跨 Agent 时间线（`agent=*`）及 `agent|id` 复合选择键。
+- **云端同步与插件**：S3/WebDAV 高级设置支持自定义 `User-Agent`；插件商店按上游 `riskmark.js` 在安装前展示官方与 TeleAgent 插件封号风险标记，并显示正在等待的 registry 主机。
+
+## v0.6.0 更新速览
 
 同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.6760` → `v0.1.7217`**：
 

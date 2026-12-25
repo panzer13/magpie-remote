@@ -18,7 +18,11 @@ struct GatewayKeyDTO: Codable, Sendable, Identifiable, Hashable {
     var issues: Bool?
     var maxConcurrency: Int?
     var noQueue: Bool?
+    var skydiveMinutes: Int?
+    var skydiveUsed: Int?
     var serviceTier: String?
+    var effortMin: String?
+    var effortMax: String?
     var redact: String?
     var memory: Bool?
     var library: String?

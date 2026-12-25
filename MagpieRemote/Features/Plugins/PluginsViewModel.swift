@@ -131,6 +131,7 @@ enum PluginFormat {
 final class PluginsViewModel {
     var plugins: [PluginEntryDTO] = []
     var leftovers: [PluginLeftoverDTO] = []
+    var waitingHosts: [String: String] = [:]
     var listings: [PluginListingDTO] = []
     var searchHits: [PluginSearchHitDTO] = []
     var updates: PluginUpdatesDTO?
@@ -167,6 +168,7 @@ final class PluginsViewModel {
     func apply(_ state: PluginsResponseDTO) {
         self.plugins = state.plugins
         self.leftovers = state.leftovers ?? []
+        self.waitingHosts = state.waiting ?? [:]
         self.hasBun = state.bun ?? false
         self.bunVersion = state.bunVersion
         self.isMirrorOn = state.mirror ?? false

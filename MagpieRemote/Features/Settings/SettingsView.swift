@@ -78,6 +78,10 @@ struct SettingsModalState: Sendable {
             let names = stay.joined(separator: "、")
             lines.append(String(localized: "以下单机登录留在当前电脑：\(names)（在目标电脑请重新登录，或勾选「迁移单机订阅登录」）"))
         }
+        if let left = result.pluginsLeft, !left.isEmpty {
+            let names = left.joined(separator: "、")
+            lines.append(String(localized: "以下本地目录/文件插件未包含在备份中：\(names)"))
+        }
         let notice = lines.isEmpty ? nil : lines.joined(separator: "\n\n")
         handleBackupExported(path: result.path, notice: notice)
     }

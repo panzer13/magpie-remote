@@ -99,6 +99,7 @@ struct DavSyncStatusDTO: Codable, Sendable, Hashable {
     var endpoint: String?
     var region: String?
     var pathStyle: Bool?
+    var userAgent: String?
     var branch: String?
     var container: String?
     var accountKey: Bool?
@@ -118,12 +119,12 @@ struct DavSyncStatusDTO: Codable, Sendable, Hashable {
     var followServer: Bool?
     var last: String?
     var error: String?
-    var notice: String?
+    var notice: DavSyncNoticeDTO?
     var undo: Bool?
     var applied: DavSyncAppliedDTO?
 
     enum CodingKeys: String, CodingKey {
-        case on, kind, url, user, passwordSet, passphraseSet, endpoint, region, pathStyle, branch
+        case on, kind, url, user, passwordSet, passphraseSet, endpoint, region, pathStyle, userAgent, branch
         case container, accountKey, keys, agents, library, skills, mcp, memory, providers, settings
         case profiles, usage, signIns, agentFiles, auto, followServer, last, error, notice, undo, applied
     }
@@ -139,6 +140,7 @@ struct DavSyncStatusDTO: Codable, Sendable, Hashable {
         self.endpoint = try? c.decodeIfPresent(String.self, forKey: .endpoint)
         self.region = try? c.decodeIfPresent(String.self, forKey: .region)
         self.pathStyle = try? c.decodeIfPresent(Bool.self, forKey: .pathStyle)
+        self.userAgent = try? c.decodeIfPresent(String.self, forKey: .userAgent)
         self.branch = try? c.decodeIfPresent(String.self, forKey: .branch)
         self.container = try? c.decodeIfPresent(String.self, forKey: .container)
         self.accountKey = try? c.decodeIfPresent(Bool.self, forKey: .accountKey)
@@ -158,9 +160,55 @@ struct DavSyncStatusDTO: Codable, Sendable, Hashable {
         self.followServer = try? c.decodeIfPresent(Bool.self, forKey: .followServer)
         self.last = try? c.decodeIfPresent(String.self, forKey: .last)
         self.error = try? c.decodeIfPresent(String.self, forKey: .error)
-        self.notice = try? c.decodeIfPresent(String.self, forKey: .notice)
+        self.notice = try? c.decodeIfPresent(DavSyncNoticeDTO.self, forKey: .notice)
         self.undo = try? c.decodeIfPresent(Bool.self, forKey: .undo)
         self.applied = try? c.decodeIfPresent(DavSyncAppliedDTO.self, forKey: .applied)
+    }
+}
+
+/// 兼容新版 `davsync.Notice` 对象与旧版纯字符串提醒。
+struct DavSyncNoticeDTO: Codable, Sendable, Hashable {
+    var at: String?
+    var here: [String]?
+    var there: [String]?
+    var saved: String?
+    var followed: Bool?
+    var restored: Bool?
+    var legacyText: String?
+
+    enum CodingKeys: String, CodingKey {
+        case at, here, there, saved, followed, restored
+    }
+
+    init(from decoder: Decoder) throws {
+        if let single = try? decoder.singleValueContainer(),
+           let str = try? single.decode(String.self) {
+            self.legacyText = str
+            return
+        }
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.at = try? c.decodeIfPresent(String.self, forKey: .at)
+        self.here = try? c.decodeIfPresent([String].self, forKey: .here)
+        self.there = try? c.decodeIfPresent([String].self, forKey: .there)
+        self.saved = try? c.decodeIfPresent(String.self, forKey: .saved)
+        self.followed = try? c.decodeIfPresent(Bool.self, forKey: .followed)
+        self.restored = try? c.decodeIfPresent(Bool.self, forKey: .restored)
+    }
+
+    var summaryText: String? {
+        if let legacyText, !legacyText.isEmpty { return legacyText }
+        var lines: [String] = []
+        if let here, !here.isEmpty {
+            let prefix = restored == true ? String(localized: "已恢复：") : String(localized: "已从远端更新：")
+            lines.append(prefix + here.joined(separator: "、"))
+        }
+        if let there, !there.isEmpty {
+            lines.append(String(localized: "已覆盖远端：") + there.joined(separator: "、"))
+        }
+        if let saved, !saved.isEmpty {
+            lines.append(String(localized: "原备份保存在：\(saved)"))
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 }
 
