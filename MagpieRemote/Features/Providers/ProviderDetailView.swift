@@ -64,6 +64,10 @@ struct ProviderDetailView: View {
     @State private var queueLimitDraft = 0
     @State private var queueWaitDraft = 0
     @State private var noQueueDraft = false
+    @State private var streamOnlyDraft = false
+    @State private var replayReasoningDraft = false
+    @State private var balanceEveryDraft = 0
+    @State private var decisionsDraft = ""
     @State private var imageSideDraft = 0
     @State private var limitRestCapDraft = 0
     @State private var retryInPlaceOffDraft = false
@@ -89,7 +93,10 @@ struct ProviderDetailView: View {
     @State private var insecureTLSDraft = false
     @State private var http1Draft = false
     @State private var socketDraft = ""
+    @State private var displayNameDraft = ""
     @State private var limitRestOffDraft = false
+    @State private var rateRestOffDraft = false
+    @State private var showingOnlyAgents = false
     @State private var passUserAgentDraft = false
     @State private var authHeaderDraft = ""
     @State private var nativeCompactionDraft = false
@@ -272,7 +279,7 @@ struct ProviderDetailView: View {
                         } label: {
                             Label(String(localized: "测试连通性"), systemImage: "bolt.fill")
                         }
-                        if provider.servedCheck == true || provider.isSubscription {
+                        if provider.servedCheck?.isAvailable == true || provider.isSubscription {
                             Button {
                                 showingServedCheck = true
                             } label: {
@@ -458,17 +465,39 @@ struct ProviderDetailView: View {
             set: { if !$0 { accountSettingsUser = nil } }
         )) {
             if let provider, let user = accountSettingsUser {
+                let lower = user.lowercased()
+                let knownWindows = Array(Set(
+                    (provider.accountWindowCaps?[lower].map { Array($0.keys) } ?? []) +
+                    (provider.accountWindowPaces?[lower].map { Array($0.keys) } ?? [])
+                )).sorted()
                 ProviderAccountSettingsSheet(
                     account: user,
-                    cap: provider.accountCaps?[user.lowercased()] ?? 0,
-                    weight: provider.accountWeights?[user.lowercased()] ?? 0,
-                    concurrency: provider.accountConcurrency?[user.lowercased()] ?? 0
-                ) { cap, weight, concurrency in
+                    cap: provider.accountCaps?[lower] ?? 0,
+                    weight: provider.accountWeights?[lower] ?? 0,
+                    concurrency: provider.accountConcurrency?[lower] ?? 0,
+                    knownWindows: knownWindows,
+                    windowPaces: provider.accountWindowPaces?[lower] ?? [:]
+                ) { cap, weight, concurrency, paces in
                     guard let client = app.client else { return false }
                     await activeVM.setAccountCap(client: client, id: provider.id, account: user, cap: cap)
                     await activeVM.setAccountWeight(client: client, id: provider.id, account: user, weight: weight)
                     await activeVM.setAccountConcurrency(client: client, id: provider.id, account: user, limit: concurrency)
+                    let oldPaces = provider.accountWindowPaces?[lower] ?? [:]
+                    for (win, isOn) in paces where oldPaces[win] != isOn {
+                        _ = await activeVM.setWindowPace(client: client, id: provider.id, account: user, windows: [win], pace: isOn)
+                    }
                     return true
+                }
+            }
+        }
+        .sheet(isPresented: $showingOnlyAgents) {
+            if let provider {
+                ProviderOnlyAgentsSheet(
+                    choices: provider.agentChoices ?? [],
+                    selected: Set(provider.onlyAgents ?? [])
+                ) { chosen in
+                    guard let client = app.client else { return false }
+                    return await activeVM.setOnlyAgents(client: client, id: provider.id, agents: chosen)
                 }
             }
         }
@@ -1035,15 +1064,38 @@ struct ProviderDetailView: View {
                 }
 
                 if let rest = key.rest {
+                    let isConvHeld = rest.by == "conversation"
                     let restText: String = {
+                        if isConvHeld {
+                            let n = max(1, rest.conversations ?? 1)
+                            if let until = rest.until, !until.isEmpty {
+                                return n == 1
+                                    ? String(localized: "xAI 拒绝了 1 个对话，\(until) 后重试")
+                                    : String(localized: "xAI 拒绝了 \(n) 个对话，最早 \(until) 后重试")
+                            }
+                            return n == 1
+                                ? String(localized: "xAI 拒绝了 1 个对话，等待重试")
+                                : String(localized: "xAI 拒绝了 \(n) 个对话，等待重试")
+                        }
                         if let why = rest.why, !why.isEmpty { return why }
                         if rest.notice == true { return String(localized: "上游限额提醒") }
                         return String(localized: "冷却中")
                     }()
-                    Text(restText)
-                        .font(.caption2)
-                        .foregroundStyle(rest.notice == true ? MagpieTheme.amber : MagpieTheme.red)
-                        .lineLimit(2)
+                    HStack(spacing: 6) {
+                        Text(restText)
+                            .font(.caption2)
+                            .foregroundStyle(rest.notice == true || isConvHeld ? MagpieTheme.amber : MagpieTheme.red)
+                            .lineLimit(2)
+                        if rest.notice != true, let restKey = rest.key, !restKey.isEmpty {
+                            Button(String(localized: "立即重试")) {
+                                guard let client = app.client else { return }
+                                Task { _ = await activeVM.unrestKey(client: client, key: restKey) }
+                            }
+                            .font(.caption2.weight(.semibold))
+                            .buttonStyle(.plain)
+                            .foregroundStyle(MagpieTheme.accent)
+                        }
+                    }
                 }
 
                 if let rests = key.rests, !rests.isEmpty {
@@ -1057,11 +1109,18 @@ struct ProviderDetailView: View {
                     }
                 }
 
-                if let capHeld = key.capHeld, let free = capHeld.free, !free.isEmpty {
-                    Text(String(localized: "已达消费上限，仍可用免费模型 \(free.count) 个"))
-                        .font(.caption2)
-                        .foregroundStyle(MagpieTheme.amber)
-                        .lineLimit(1)
+                if let capHeld = key.capHeld {
+                    if capHeld.pace == true {
+                        Text(String(localized: "已超前于时间节奏，暂停中"))
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.amber)
+                            .lineLimit(1)
+                    } else if let free = capHeld.free, !free.isEmpty {
+                        Text(String(localized: "已达消费上限，仍可用免费模型 \(free.count) 个"))
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.amber)
+                            .lineLimit(1)
+                    }
                 }
 
                 if let until = key.offUntil, !until.isEmpty, key.on == false {
@@ -2111,14 +2170,90 @@ struct ProviderDetailView: View {
                                 isOn: $nativeCompactionDraft
                             )
                         }
-                        rowDivider
-                        toggleRow(
-                            String(localized: "429 后不冷却"),
-                            subtitle: String(localized: "配额拒绝或 429 之后仍照常尝试，不把它放到一边"),
-                            icon: "clock.badge.xmark",
-                            tint: MagpieTheme.amber,
-                            isOn: $limitRestOffDraft
-                        )
+                        if provider.isSubscription {
+                            rowDivider
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(String(localized: "自定义显示名称"))
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.textMuted)
+                                TextField(provider.vendorName ?? provider.name, text: $displayNameDraft)
+                                    .font(.subheadline)
+                                    .textInputAutocapitalization(.never)
+                                    .padding(8)
+                                    .background(MagpieTheme.cardSecondary)
+                                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                Text(String(localized: "仅替换列表与 Agent 模型旁的展示名称，留空使用厂商原名。"))
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.textMuted)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                        }
+                        if !(provider.agentChoices ?? []).isEmpty {
+                            rowDivider
+                            Button {
+                                showingOnlyAgents = true
+                            } label: {
+                                HStack(spacing: 10) {
+                                    editorGlyph("person.2.badge.gearshape.fill", tint: MagpieTheme.cyan)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(String(localized: "允许的 Agent"))
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundStyle(MagpieTheme.textPrimary)
+                                        Text(
+                                            (provider.onlyAgents?.isEmpty == false)
+                                                ? (provider.onlyAgents ?? []).joined(separator: "、")
+                                                : String(localized: "全部 Agent 可用")
+                                        )
+                                        .font(.caption2)
+                                        .foregroundStyle(MagpieTheme.textMuted)
+                                        .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(MagpieTheme.textMuted)
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if provider.takesLimitRestOff ?? true {
+                            rowDivider
+                            pickerRow(
+                                String(localized: "休眠策略"),
+                                subtitle: String(localized: "配额耗尽或 429 限流时是否暂时跳过该提供商"),
+                                icon: "clock.badge.xmark",
+                                tint: MagpieTheme.amber,
+                                selection: Binding(
+                                    get: {
+                                        if limitRestOffDraft { return "never" }
+                                        if rateRestOffDraft { return "quota" }
+                                        return "both"
+                                    },
+                                    set: { mode in
+                                        switch mode {
+                                        case "never":
+                                            limitRestOffDraft = true
+                                            rateRestOffDraft = false
+                                        case "quota":
+                                            limitRestOffDraft = false
+                                            rateRestOffDraft = true
+                                        default:
+                                            limitRestOffDraft = false
+                                            rateRestOffDraft = false
+                                        }
+                                    }
+                                ),
+                                options: [
+                                    ("both", String(localized: "配额或限流")),
+                                    ("quota", String(localized: "仅配额用尽")),
+                                    ("never", String(localized: "从不休眠"))
+                                ]
+                            )
+                        }
                         if provider.takesSocket == true {
                             rowDivider
                             pickerRow(
@@ -2512,6 +2647,57 @@ struct ProviderDetailView: View {
                     tint: MagpieTheme.amber,
                     isOn: $noQueueDraft
                 )
+
+                rowDivider
+
+                toggleRow(
+                    String(localized: "仅流式请求（stream=only）"),
+                    subtitle: String(localized: "将非流式请求转为流式向厂商发起，兼容仅支持 SSE 的中转站"),
+                    icon: "waveform.path",
+                    tint: MagpieTheme.cyan,
+                    isOn: $streamOnlyDraft
+                )
+
+                rowDivider
+
+                toggleRow(
+                    String(localized: "回放推理过程"),
+                    subtitle: String(localized: "多轮对话时保留并回传历史 reasoning 内容"),
+                    icon: "arrow.uturn.backward.circle",
+                    tint: MagpieTheme.purple,
+                    isOn: $replayReasoningDraft
+                )
+
+                rowDivider
+
+                stepperRow(
+                    String(localized: "余额刷新间隔（分钟）"),
+                    subtitle: String(localized: "定期读取账户余额，0 表示使用默认策略"),
+                    icon: "timer",
+                    tint: MagpieTheme.green,
+                    value: $balanceEveryDraft,
+                    range: 0...1440,
+                    step: 5
+                )
+
+                if provider?.takesDecisions == true || !decisionsDraft.isEmpty {
+                    rowDivider
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(String(localized: "Decisions 端点 URL"), systemImage: "point.3.connected.trianglepath.dotted")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(MagpieTheme.textPrimary)
+                        TextField("https://api.openai.com/v1/decisions", text: $decisionsDraft)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .font(.system(size: 12.5, design: .monospaced))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(MagpieTheme.cardSecondary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                }
 
                 rowDivider
 
@@ -3137,6 +3323,10 @@ struct ProviderDetailView: View {
         queueLimitDraft = p.queueLimit ?? 0
         queueWaitDraft = p.queueWait ?? 0
         noQueueDraft = p.noQueue ?? false
+        streamOnlyDraft = p.streamOnly ?? false
+        replayReasoningDraft = p.replayReasoning ?? false
+        balanceEveryDraft = p.balanceEvery ?? 0
+        decisionsDraft = p.decisions ?? ""
         imageSideDraft = p.imageSide ?? 0
         limitRestCapDraft = p.limitRestCap ?? 0
         retryInPlaceOffDraft = p.retryInPlaceOff ?? false
@@ -3159,7 +3349,9 @@ struct ProviderDetailView: View {
         insecureTLSDraft = p.insecureTLS ?? false
         http1Draft = p.http1 ?? false
         socketDraft = p.socket ?? ""
+        displayNameDraft = p.displayName ?? ""
         limitRestOffDraft = p.limitRestOff ?? false
+        rateRestOffDraft = p.rateRestOff ?? false
         passUserAgentDraft = p.passUserAgent ?? false
         authHeaderDraft = p.authHeader ?? ""
         nativeCompactionDraft = p.nativeCompaction ?? false
@@ -3334,6 +3526,9 @@ struct ProviderDetailView: View {
         return ProviderSaveRequest(
             id: newID,
             name: trimmedName.isEmpty ? provider.name : trimmedName,
+            displayName: provider.isSubscription
+                ? displayNameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                : nil,
             preset: provider.preset,
             key: keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ? nil
@@ -3375,6 +3570,7 @@ struct ProviderDetailView: View {
             http1: http1Draft,
             socket: socketDraft,
             limitRestOff: limitRestOffDraft,
+            rateRestOff: rateRestOffDraft,
             limitRestCap: limitRestCapDraft,
             retryInPlaceOff: retryInPlaceOffDraft,
             retryCount: Int(retryCountDraft.trimmingCharacters(in: .whitespacesAndNewlines)),
@@ -3410,6 +3606,10 @@ struct ProviderDetailView: View {
             sessionToken: trimmedOrNil(sessionTokenDraft),
             clearAccessKey: clearAccessKeyDraft ? true : nil,
             clearSessionToken: clearSessionTokenDraft ? true : nil,
+            streamOnly: streamOnlyDraft,
+            decisions: (provider.takesDecisions == true || !decisionsDraft.isEmpty) ? decisionsDraft.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
+            balanceEvery: balanceEveryDraft > 0 ? balanceEveryDraft : 0,
+            replayReasoning: replayReasoningDraft,
             nativeFetch: provider.takesNativeFetch == true ? nativeFetchDraft : nil,
             hiddenApiModels: hasAPIModels ? Array(hiddenApiModelsDraft).sorted() : nil,
             presetBalance: hasPresetBalance ? true : nil
@@ -3803,18 +4003,22 @@ private struct ProviderModelSettingsSheet: View {
     }
 }
 
-// MARK: - 账号级设置（支持 0.1–99.9% 一位小数用量上限，9467db56 + 0b8a55b6）
+// MARK: - 账号级设置（支持 0.1–99.9% 一位小数用量上限与 0.1 精度权重）
 private struct ProviderAccountSettingsSheet: View {
     let account: String
     let cap: Double
-    let weight: Int
+    let weight: Double
     let concurrency: Int
-    let onSave: (Double, Int, Int) async -> Bool
+    var knownWindows: [String] = []
+    var windowPaces: [String: Bool] = [:]
+    let onSave: (Double, Double, Int, [String: Bool]) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var capText = ""
-    @State private var weightDraft = 0
+    @State private var weightText = ""
     @State private var concurrencyDraft = 0
+    @State private var pacesDraft: [String: Bool] = [:]
+    @State private var newPaceWindow = ""
     @State private var working = false
     @State private var errorMessage: String?
     @State private var primed = false
@@ -3862,8 +4066,14 @@ private struct ProviderAccountSettingsSheet: View {
                         }
                     }
 
-                    Stepper(value: $weightDraft, in: 0...100) {
-                        Text(String(localized: "路由权重：\(weightDraft == 0 ? String(localized: "默认") : "\(weightDraft)")"))
+                    HStack {
+                        Text(String(localized: "路由权重"))
+                        Spacer()
+                        TextField(String(localized: "默认（如 0.5、1、2）"), text: $weightText)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .font(.system(.subheadline, design: .monospaced))
+                            .frame(maxWidth: 160)
                     }
                     Stepper(value: $concurrencyDraft, in: 0...100) {
                         Text(String(localized: "并发上限：\(concurrencyDraft == 0 ? String(localized: "不限") : "\(concurrencyDraft)")"))
@@ -3871,7 +4081,33 @@ private struct ProviderAccountSettingsSheet: View {
                 } header: {
                     Text(account)
                 } footer: {
-                    Text(String(localized: "用量上限支持 0.1%–99.9%（最多 1 位小数）。设为低于 100% 时会在扣减额外额度或超额计费前先暂停该账号；权重只在按权重路由时生效。"))
+                    Text(String(localized: "用量上限支持 0.1%–99.9%（最多 1 位小数）。路由权重支持 0.1 起 1 位小数，留空或 0 为默认；仅在按权重路由时生效。"))
+                }
+
+                Section {
+                    let allWindows = Array(Set(knownWindows + Array(pacesDraft.keys))).sorted()
+                    ForEach(allWindows, id: \.self) { win in
+                        Toggle(win, isOn: Binding(
+                            get: { pacesDraft[win] ?? false },
+                            set: { pacesDraft[win] = $0 }
+                        ))
+                    }
+                    HStack {
+                        TextField(String(localized: "添加窗口名（如 5 hours / 7 days）"), text: $newPaceWindow)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button(String(localized: "启用")) {
+                            let w = newPaceWindow.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !w.isEmpty else { return }
+                            pacesDraft[w] = true
+                            newPaceWindow = ""
+                        }
+                        .disabled(newPaceWindow.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                } header: {
+                    Text(String(localized: "跟随时间节奏（Keep pace）"))
+                } footer: {
+                    Text(String(localized: "开启后，当该窗口的用量比例超前于已过去的时间比例时，暂时跳过此账号，待进度追上后自动恢复。"))
                 }
 
                 if let errorMessage {
@@ -3907,8 +4143,9 @@ private struct ProviderAccountSettingsSheet: View {
                 guard !primed else { return }
                 primed = true
                 capText = cap > 0 ? ProviderCapFormat.formatNumber(cap) : ""
-                weightDraft = weight
+                weightText = weight > 0 ? ProviderCapFormat.formatNumber(weight) : ""
                 concurrencyDraft = concurrency
+                pacesDraft = windowPaces
             }
         }
     }
@@ -3925,12 +4162,94 @@ private struct ProviderAccountSettingsSheet: View {
             return
         }
 
+        let parsedWeight: Double
+        let trimmedWeight = weightText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
+        if trimmedWeight.isEmpty || trimmedWeight == "0" {
+            parsedWeight = 0
+        } else if let w = Double(trimmedWeight), w.isFinite, w >= 0.1, w <= 100 {
+            parsedWeight = (w * 10).rounded() / 10.0
+        } else {
+            errorMessage = String(localized: "路由权重须在 0.1 到 100 之间（最多 1 位小数）。")
+            return
+        }
+
         working = true
         errorMessage = nil
         Task {
-            let ok = await onSave(parsedCap, weightDraft, concurrencyDraft)
+            let ok = await onSave(parsedCap, parsedWeight, concurrencyDraft, pacesDraft)
             working = false
             if ok { dismiss() } else { errorMessage = String(localized: "保存失败，请稍后重试。") }
+        }
+    }
+}
+
+// MARK: - 允许的 Agent 多选
+private struct ProviderOnlyAgentsSheet: View {
+    let choices: [ProviderDTO.AgentAccountChoiceDTO]
+    @State var selected: Set<String>
+    let onSave: ([String]) async -> Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var saving = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(choices) { choice in
+                        Button {
+                            if selected.contains(choice.id) {
+                                selected.remove(choice.id)
+                            } else {
+                                selected.insert(choice.id)
+                            }
+                            MagpieHaptics.light()
+                        } label: {
+                            HStack {
+                                Text(choice.name)
+                                    .foregroundStyle(MagpieTheme.textPrimary)
+                                Spacer()
+                                if selected.contains(choice.id) {
+                                    Image(systemName: "checkmark")
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(MagpieTheme.accent)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } footer: {
+                    Text(String(localized: "不勾选任何项时，全部 Agent 均可使用该提供商。"))
+                }
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage).font(.caption).foregroundStyle(MagpieTheme.red)
+                    }
+                }
+            }
+            .navigationTitle(String(localized: "允许的 Agent"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "取消")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        saving = true
+                        errorMessage = nil
+                        Task {
+                            let ok = await onSave(selected.sorted())
+                            saving = false
+                            if ok { dismiss() } else { errorMessage = String(localized: "保存失败，请稍后重试。") }
+                        }
+                    } label: {
+                        if saving { ProgressView().controlSize(.small) }
+                        else { Text(String(localized: "保存")).fontWeight(.semibold) }
+                    }
+                    .disabled(saving)
+                }
+            }
         }
     }
 }
@@ -4146,14 +4465,14 @@ private struct ProviderModelsSheet: View {
 
 // MARK: - 添加密钥
 private struct ProviderAddKeySheet: View {
-    let onAdd: (String, String, String?, Int?) async -> Bool
+    let onAdd: (String, String, String?, Double?) async -> Bool
     let onImport: (String) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var keyText = ""
     @State private var protocolName = ""
-    @State private var weight = 1
+    @State private var weightText = "1"
     @State private var working = false
     @State private var errorMessage: String?
 
@@ -4173,8 +4492,14 @@ private struct ProviderAddKeySheet: View {
                         Text("Gemini").tag("gemini")
                     }
 
-                    Stepper(value: $weight, in: 1...100) {
-                        Text(String(localized: "权重 \(weight)"))
+                    HStack {
+                        Text(String(localized: "权重"))
+                        Spacer()
+                        TextField("1", text: $weightText)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .font(.system(.subheadline, design: .monospaced))
+                            .frame(maxWidth: 100)
                     }
                 } footer: {
                     Text(String(localized: "按权重路由时会参考该值；协议留空时由端点自动判断。"))
@@ -4232,6 +4557,8 @@ private struct ProviderAddKeySheet: View {
     }
 
     private func addKey() {
+        let trimmedW = weightText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
+        let parsedW = Double(trimmedW).flatMap { $0 >= 0.1 && $0 <= 100 ? ($0 * 10).rounded() / 10.0 : nil }
         working = true
         errorMessage = nil
         Task {
@@ -4239,7 +4566,7 @@ private struct ProviderAddKeySheet: View {
                 name.trimmingCharacters(in: .whitespacesAndNewlines),
                 keyText.trimmingCharacters(in: .whitespacesAndNewlines),
                 protocolName.isEmpty ? nil : protocolName,
-                weight > 1 ? weight : nil
+                (parsedW ?? 1) != 1 ? parsedW : nil
             )
             working = false
             if ok { dismiss() } else { errorMessage = String(localized: "添加失败，请检查密钥格式。") }

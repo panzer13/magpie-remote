@@ -11,6 +11,7 @@ struct GroupsView: View {
     @State private var activeSheet: ActiveSheet?
     @State private var deletingGroupID: String?
     @State private var showingSkipSheet = false
+    @State private var switchedOffExpanded = false
     @Namespace private var zoomNamespace
 
     private enum ActiveSheet: Identifiable {
@@ -80,6 +81,20 @@ struct GroupsView: View {
         }
     }
 
+    private var splitGroups: (activeCustom: [GroupDTO], offCustom: [GroupDTO], auto: [GroupDTO]) {
+        let activeCustom = filteredGroups.filter { !$0.isAuto && $0.disabled != true }
+        let offCustom = filteredGroups.filter { !$0.isAuto && $0.disabled == true }
+        let auto = filteredGroups.filter { $0.isAuto }
+        return (activeCustom, offCustom, auto)
+    }
+
+    private var shouldShowOffExpanded: Bool {
+        let split = splitGroups
+        if !searchText.isEmpty { return true }
+        if split.activeCustom.isEmpty { return true }
+        return switchedOffExpanded
+    }
+
     var body: some View {
         MagpieNavigationContainer {
             ScrollView {
@@ -118,70 +133,47 @@ struct GroupsView: View {
                     if filteredGroups.isEmpty {
                         emptyState
                     } else {
+                        let split = splitGroups
                         MagpieGlassGroup(spacing: 12) {
                             LazyVStack(spacing: 12) {
-                                ForEach(filteredGroups) { group in
-                                    NavigationLink(value: group.ref) {
-                                        GroupCard(
-                                            group: group,
-                                            tokenSeries: app.state?.settings?.noGroupTokens == true
-                                                ? nil
-                                                : viewModel.groupTokens?.groups[group.id]
-                                        )
+                                ForEach(split.activeCustom) { group in
+                                    groupCardRow(group)
+                                }
+
+                                if !split.offCustom.isEmpty {
+                                    if !split.activeCustom.isEmpty && searchText.isEmpty {
+                                        Button {
+                                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                                switchedOffExpanded.toggle()
+                                            }
+                                        } label: {
+                                            HStack(spacing: 6) {
+                                                Image(systemName: shouldShowOffExpanded ? "chevron.down" : "chevron.right")
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                Text(String(localized: "已停用"))
+                                                    .font(.subheadline.weight(.semibold))
+                                                Text("\(split.offCustom.count)")
+                                                    .font(.caption.monospacedDigit())
+                                                    .foregroundStyle(MagpieTheme.textMuted)
+                                                Spacer()
+                                            }
+                                            .foregroundStyle(MagpieTheme.textSecondary)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 4)
+                                            .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
-                                    .matchedTransitionSource(id: group.ref, in: zoomNamespace)
-                                    .contextMenu {
-                                        Button {
-                                            activeSheet = .edit(group.id)
-                                        } label: {
-                                            Label(String(localized: "编辑…"), systemImage: "pencil")
-                                        }
-                                        Button {
-                                            activeSheet = .smartEdit(group.id)
-                                        } label: {
-                                            Label(String(localized: "AI 智能编辑…"), systemImage: "wand.and.stars")
-                                        }
-                                        Button {
-                                            activeSheet = .replay(group.id)
-                                        } label: {
-                                            Label(String(localized: "在近期请求上试跑…"), systemImage: "play.circle")
-                                        }
-                                        Button {
-                                            activeSheet = .history(group.id)
-                                        } label: {
-                                            Label(String(localized: "版本历史…"), systemImage: "clock.arrow.circlepath")
-                                        }
-                                        if group.memberCount >= 2 {
-                                            Button {
-                                                activeSheet = .reorder(group.id)
-                                            } label: {
-                                                Label(String(localized: "调整模型来源顺序…"), systemImage: "arrow.up.arrow.down")
-                                            }
-                                        }
-                                        Button {
-                                            share(group)
-                                        } label: {
-                                            Label(String(localized: "复制分享文本"), systemImage: "square.and.arrow.up")
-                                        }
-                                        if app.state?.settings?.noGroupTokens != true {
-                                            Button {
-                                                guard let client = app.client else { return }
-                                                Task {
-                                                    if let updated = await viewModel.setGroupTokens(client: client, on: false) {
-                                                        app.syncSettings(updated)
-                                                    }
-                                                }
-                                            } label: {
-                                                Label(String(localized: "隐藏分组 Tokens 行"), systemImage: "eye.slash")
-                                            }
-                                        }
-                                        Button(role: .destructive) {
-                                            deletingGroupID = group.id
-                                        } label: {
-                                            Label(String(localized: "删除组"), systemImage: "trash")
+
+                                    if shouldShowOffExpanded {
+                                        ForEach(split.offCustom) { group in
+                                            groupCardRow(group)
                                         }
                                     }
+                                }
+
+                                ForEach(split.auto) { group in
+                                    groupCardRow(group)
                                 }
                             }
                         }
@@ -412,6 +404,71 @@ struct GroupsView: View {
             if let group = viewModel.group(id: id) {
                 GroupShareSheet(group: group)
                     .environment(viewModel)
+            }
+        }
+    }
+
+    // MARK: - 路由组卡片行
+    private func groupCardRow(_ group: GroupDTO) -> some View {
+        NavigationLink(value: group.ref) {
+            GroupCard(
+                group: group,
+                tokenSeries: app.state?.settings?.noGroupTokens == true
+                    ? nil
+                    : viewModel.groupTokens?.groups[group.id]
+            )
+        }
+        .buttonStyle(.plain)
+        .matchedTransitionSource(id: group.ref, in: zoomNamespace)
+        .contextMenu {
+            Button {
+                activeSheet = .edit(group.id)
+            } label: {
+                Label(String(localized: "编辑…"), systemImage: "pencil")
+            }
+            Button {
+                activeSheet = .smartEdit(group.id)
+            } label: {
+                Label(String(localized: "AI 智能编辑…"), systemImage: "wand.and.stars")
+            }
+            Button {
+                activeSheet = .replay(group.id)
+            } label: {
+                Label(String(localized: "在近期请求上试跑…"), systemImage: "play.circle")
+            }
+            Button {
+                activeSheet = .history(group.id)
+            } label: {
+                Label(String(localized: "版本历史…"), systemImage: "clock.arrow.circlepath")
+            }
+            if group.memberCount >= 2 {
+                Button {
+                    activeSheet = .reorder(group.id)
+                } label: {
+                    Label(String(localized: "调整模型来源顺序…"), systemImage: "arrow.up.arrow.down")
+                }
+            }
+            Button {
+                share(group)
+            } label: {
+                Label(String(localized: "复制分享文本"), systemImage: "square.and.arrow.up")
+            }
+            if app.state?.settings?.noGroupTokens != true {
+                Button {
+                    guard let client = app.client else { return }
+                    Task {
+                        if let updated = await viewModel.setGroupTokens(client: client, on: false) {
+                            app.syncSettings(updated)
+                        }
+                    }
+                } label: {
+                    Label(String(localized: "隐藏分组 Tokens 行"), systemImage: "eye.slash")
+                }
+            }
+            Button(role: .destructive) {
+                deletingGroupID = group.id
+            } label: {
+                Label(String(localized: "删除组"), systemImage: "trash")
             }
         }
     }

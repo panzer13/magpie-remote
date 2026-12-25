@@ -101,7 +101,11 @@ struct GroupEditView: View {
                 }
             }
             .sheet(isPresented: $showingMemberPicker) {
-                GroupMemberPicker(models: viewModel.models, matchedIDs: matchedSet, selected: $members)
+                let pickerModels: [GroupModelRefDTO] = {
+                    var seen = Set<String>()
+                    return (viewModel.models + viewModel.media).filter { seen.insert($0.id).inserted }
+                }()
+                GroupMemberPicker(models: pickerModels, matchedIDs: matchedSet, selected: $members)
             }
             .sheet(isPresented: $showingMemberReorder) {
                 let currentInfo = viewModel.group(id: editing?.id ?? "")?.memberInfo ?? editing?.memberInfo ?? []
@@ -472,9 +476,18 @@ struct GroupEditView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(String(localized: "规则 (JSON 数组)"))
+                    HStack {
+                        Text(String(localized: "规则 (JSON 数组)"))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(MagpieTheme.textMuted)
+                        Spacer()
+                        Button(String(localized: "插入 Token 暂停规则")) {
+                            insertPauseAmountRule()
+                        }
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(MagpieTheme.textMuted)
+                        .foregroundStyle(MagpieTheme.accent)
+                        .buttonStyle(.plain)
+                    }
                     TextEditor(text: $rulesDraft)
                         .font(.system(size: 10.5, design: .monospaced))
                         .scrollContentBackground(.hidden)
@@ -484,7 +497,7 @@ struct GroupEditView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    Text(String(localized: "每条形如 {\"use\":\"provider/model\",\"intent\":\"a hard task…\"}，另可带 effort 与 compact。留空则不写规则。"))
+                    Text(String(localized: "每条形如 {\"use\":\"provider/model\",\"intent\":\"a hard task…\"}，另可带 effort 与 compact；暂停规则可带 after: {\"tokens\":100000000,\"cacheReads\":false,\"time\":{\"from\":\"08:30\",\"to\":\"17:30\"}}。留空则不写规则。"))
                         .font(.caption2)
                         .foregroundStyle(MagpieTheme.textMuted)
                 }
@@ -883,6 +896,33 @@ struct GroupEditView: View {
         }
     }
 
+    private func insertPauseAmountRule() {
+        let targetMember = members.first ?? "provider/model"
+        let snippet: JSONValue = .object([
+            "use": .string(targetMember),
+            "pause": .bool(true),
+            "after": .object([
+                "tokens": .number(100_000_000),
+                "cacheReads": .bool(false),
+                "time": .object([
+                    "from": .string("08:30"),
+                    "to": .string("17:30")
+                ])
+            ])
+        ])
+        let trimmed = rulesDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            rulesDraft = JSONValue.array([snippet]).prettyText
+        } else if case .array(var existing) = JSONValue.parse(trimmed) {
+            existing.append(snippet)
+            rulesDraft = JSONValue.array(existing).prettyText
+        } else {
+            rulesError = String(localized: "现有规则不是合法 JSON 数组，无法自动插入。")
+            return
+        }
+        rulesError = nil
+    }
+
     private func save() {
         guard let client = app.client else { return }
         saveError = nil
@@ -1011,6 +1051,9 @@ private struct GroupMemberPicker: View {
                                             Text(model.displayName)
                                                 .font(.system(size: 13, weight: .medium))
                                                 .foregroundStyle(MagpieTheme.textPrimary)
+                                            if let kindLabel = model.kindLabel {
+                                                MagpieStatusChip(text: kindLabel, color: MagpieTheme.cyan)
+                                            }
                                             if isMatched {
                                                 MagpieStatusChip(text: String(localized: "规则匹配"), color: MagpieTheme.purple)
                                             }

@@ -535,6 +535,18 @@ struct SettingsBackupImportSheet: View {
     @State private var includeAgentFiles = false
     @State private var resultMessage: String?
     @State private var importWarning: String?
+    @State private var pendingPlugins: [String]?
+    @State private var selectedPlugins: Set<String> = []
+    @State private var lookedSnapshot: (data: String, passphrase: String)?
+
+    private var cleanedBase64: String {
+        base64Data.components(separatedBy: .whitespacesAndNewlines).joined()
+    }
+
+    private var hasPendingPluginConfirm: Bool {
+        guard let pendingPlugins, !pendingPlugins.isEmpty, let lookedSnapshot else { return false }
+        return lookedSnapshot.data == cleanedBase64 && lookedSnapshot.passphrase == passphrase
+    }
 
     var body: some View {
         NavigationStack {
@@ -565,6 +577,26 @@ struct SettingsBackupImportSheet: View {
                     Toggle(String(localized: "覆盖 Agent 原生配置文件"), isOn: $includeAgentFiles)
                 }
 
+                if hasPendingPluginConfirm, let pendingPlugins {
+                    Section {
+                        ForEach(pendingPlugins, id: \.self) { spec in
+                            Toggle(isOn: Binding(
+                                get: { selectedPlugins.contains(spec) },
+                                set: { isOn in
+                                    if isOn { selectedPlugins.insert(spec) } else { selectedPlugins.remove(spec) }
+                                }
+                            )) {
+                                Text(spec)
+                                    .font(.system(.caption, design: .monospaced))
+                            }
+                        }
+                    } header: {
+                        Text(String(localized: "待安装的新插件"))
+                    } footer: {
+                        Text(String(localized: "以上插件尚未在服务端安装。取消勾选将跳过安装，其余备份内容仍会正常恢复；核对无误后点击右上角「确认导入」。"))
+                    }
+                }
+
                 if let resultMessage {
                     Section {
                         Text(resultMessage)
@@ -592,6 +624,8 @@ struct SettingsBackupImportSheet: View {
             }
             .navigationTitle(String(localized: "导入配置备份"))
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: base64Data) { _, _ in resetLookIfStale() }
+            .onChange(of: passphrase) { _, _ in resetLookIfStale() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "取消")) { dismiss() }
@@ -601,55 +635,110 @@ struct SettingsBackupImportSheet: View {
                         runImport()
                     } label: {
                         if viewModel.isSaving { ProgressView().controlSize(.small) }
-                        else { Text(String(localized: "导入")).fontWeight(.semibold) }
+                        else {
+                            Text(hasPendingPluginConfirm ? String(localized: "确认导入") : String(localized: "导入"))
+                                .fontWeight(.semibold)
+                        }
                     }
-                    .disabled(base64Data.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isSaving)
+                    .disabled(cleanedBase64.isEmpty || viewModel.isSaving)
                 }
             }
         }
     }
 
+    private func resetLookIfStale() {
+        guard let lookedSnapshot else { return }
+        if lookedSnapshot.data != cleanedBase64 || lookedSnapshot.passphrase != passphrase {
+            pendingPlugins = nil
+            selectedPlugins = []
+            self.lookedSnapshot = nil
+        }
+    }
+
     private func runImport() {
         guard let client = app.client else { return }
-        let cleaned = base64Data.components(separatedBy: .whitespacesAndNewlines).joined()
+        let cleaned = cleanedBase64
+        let snapshot = (data: cleaned, passphrase: passphrase)
         resultMessage = nil
         importWarning = nil
-        Task {
-            if let result = await viewModel.importBackup(
-                client: client,
-                base64Data: cleaned,
-                passphrase: passphrase,
-                agents: includeAgents,
-                library: includeLibrary,
-                skills: includeSkills,
-                mcp: includeMCP,
-                memory: includeMemory,
-                usage: includeUsage,
-                signIns: includeSignIns,
-                agentFiles: includeAgentFiles
-            ) {
-                var parts: [String] = [String(localized: "备份已成功导入至服务端。")]
-                if let si = result.signIns {
-                    let brought = (si.added ?? 0) + (si.updated ?? 0)
-                    if brought > 0 {
-                        parts.append(String(localized: "导入登录态 \(brought) 项（新增 \(si.added ?? 0) / 更新 \(si.updated ?? 0)）"))
-                    }
-                }
-                resultMessage = parts.joined(separator: "\n")
 
-                var warnings: [String] = []
-                if result.signInsLocked == true {
-                    warnings.append(String(localized: "备份中的订阅登录态已加密锁定，当前无法解密导入。"))
-                }
-                if let stay = result.signIns?.stay, !stay.isEmpty {
-                    let names = stay.joined(separator: "、")
-                    warnings.append(String(localized: "未包含在备份中的单机登录：\(names)。请在本机「模型 › 添加」重新登录，或在旧电脑导出时勾选「迁移单机订阅登录」。"))
-                }
-                if !warnings.isEmpty {
-                    importWarning = warnings.joined(separator: "\n")
-                }
-                await app.refresh()
+        if hasPendingPluginConfirm, let pendingPlugins {
+            let chosen = pendingPlugins.filter { selectedPlugins.contains($0) }
+            Task {
+                await performImport(client: client, cleaned: cleaned, plugins: chosen)
             }
+            return
+        }
+
+        Task {
+            switch await viewModel.lookBackup(client: client, base64Data: cleaned, passphrase: passphrase) {
+            case .plugins(let found) where !found.isEmpty:
+                pendingPlugins = found
+                selectedPlugins = Set(found)
+                lookedSnapshot = snapshot
+            case .plugins:
+                await performImport(client: client, cleaned: cleaned, plugins: [])
+            case .unsupported:
+                await performImport(client: client, cleaned: cleaned, plugins: nil)
+            case .failed:
+                break
+            }
+        }
+    }
+
+    private func performImport(client: MagpieAPIClient, cleaned: String, plugins: [String]?) async {
+        if let result = await viewModel.importBackup(
+            client: client,
+            base64Data: cleaned,
+            passphrase: passphrase,
+            agents: includeAgents,
+            library: includeLibrary,
+            skills: includeSkills,
+            mcp: includeMCP,
+            memory: includeMemory,
+            usage: includeUsage,
+            signIns: includeSignIns,
+            agentFiles: includeAgentFiles,
+            plugins: plugins
+        ) {
+            pendingPlugins = nil
+            selectedPlugins = []
+            lookedSnapshot = nil
+
+            var parts: [String] = [String(localized: "备份已成功导入至服务端。")]
+            if let si = result.signIns {
+                let brought = (si.added ?? 0) + (si.updated ?? 0)
+                if brought > 0 {
+                    parts.append(String(localized: "导入登录态 \(brought) 项（新增 \(si.added ?? 0) / 更新 \(si.updated ?? 0)）"))
+                }
+            }
+            if let installed = result.plugins, !installed.isEmpty {
+                parts.append(String(localized: "已安装插件：\(installed.joined(separator: "、"))"))
+            }
+            resultMessage = parts.joined(separator: "\n")
+
+            var warnings: [String] = []
+            if result.signInsLocked == true {
+                warnings.append(String(localized: "备份中的订阅登录态已加密锁定，当前无法解密导入。"))
+            }
+            if let stay = result.signIns?.stay, !stay.isEmpty {
+                let names = stay.joined(separator: "、")
+                warnings.append(String(localized: "未包含在备份中的单机登录：\(names)。请在本机「模型 › 添加」重新登录，或在旧电脑导出时勾选「迁移单机订阅登录」。"))
+            }
+            if let skipped = result.pluginsSkipped, !skipped.isEmpty {
+                warnings.append(String(localized: "已跳过安装插件：\(skipped.joined(separator: "、"))"))
+            }
+            if let left = result.pluginsLeft, !left.isEmpty {
+                warnings.append(String(localized: "备份未包含的本地目录/文件插件：\(left.joined(separator: "、"))"))
+            }
+            if let pluginErrors = result.pluginErrors, !pluginErrors.isEmpty {
+                let detail = pluginErrors.keys.sorted().map { "\($0): \(pluginErrors[$0] ?? "")" }.joined(separator: "；")
+                warnings.append(String(localized: "部分插件安装失败：\(detail)"))
+            }
+            if !warnings.isEmpty {
+                importWarning = warnings.joined(separator: "\n")
+            }
+            await app.refresh()
         }
     }
 }

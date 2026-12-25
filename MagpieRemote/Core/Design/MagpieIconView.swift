@@ -13,14 +13,14 @@ struct MagpieIconView: View {
     /// 纯 `currentColor` 单色矢量图标（在暗色模式下自动反色为白色，对齐 Magpie 桌面端）。
     private static let monochromeAssets: Set<String> = [
         "ai21", "aiand", "aionui", "anthropic", "aws", "baseten", "bub", "cc-haha",
-        "cerebras", "chutes", "cline", "commandcode", "coze", "cursor", "devin",
+        "cerebras", "chutes", "cline", "commandcode", "coze", "cursor", "delta", "devin",
         "factory", "feynman", "friendli", "fx", "giteeai", "github", "githubcopilot",
         "glama", "gmicloud", "goose", "grok", "groq", "hermes", "inference", "jina",
         "juggler", "kigi", "kilo", "kilocode", "kimi", "lambda", "liquid", "llamacpp", "llmapi",
-        "lmstudio", "longcat", "mimocode", "moonshot", "mu", "nebius", "nextai-translator", "nousresearch",
+        "lmstudio", "longcat", "magnitude", "mimocode", "moonshot", "mu", "nebius", "nextai-translator", "nousresearch",
         "obsidian", "oi", "ollama", "omlx", "omo", "omp", "openai", "opencode",
-        "openrouter", "openwebui", "paimon", "parasail", "paseo", "pi", "poe", "prime-agent",
-        "qoder", "raycast", "reka", "replicate", "roocode", "stepfun", "synthetic",
+        "openrouter", "openwebui", "packyapi", "paimon", "parasail", "paseo", "pi", "poe", "prime-agent",
+        "qoder", "raycast", "reka", "replicate", "roocode", "stepfun", "strata", "synthetic",
         "tinycast", "trae", "vercel", "vscode", "windsurf", "wox", "xai", "xiaomimimo",
         "yi", "zai", "zed", "zenmux", "zeroone"
     ]

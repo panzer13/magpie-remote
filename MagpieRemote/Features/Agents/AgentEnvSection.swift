@@ -319,9 +319,8 @@ struct AgentRuntimeSwitchesCard: View {
     let onMessage: (String) -> Void
 
     var body: some View {
-        if agent.telemetry != nil || (agent.id == "claude-desktop" && agent.isolated != nil) {
-            VStack(spacing: 0) {
-                if let telemetry = agent.telemetry {
+        VStack(spacing: 0) {
+            if let telemetry = agent.telemetry {
                     HStack(spacing: 12) {
                         Image(systemName: "antenna.radiowaves.left.and.right.slash")
                             .font(.system(size: 14, weight: .semibold))
@@ -409,9 +408,59 @@ struct AgentRuntimeSwitchesCard: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
                 }
+
+                Divider().background(MagpieTheme.borderSubtle).padding(.leading, 56)
+
+                HStack(spacing: 12) {
+                    Image(systemName: "shield.lefthalf.filled")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(MagpieTheme.accent)
+                        .frame(width: 30, height: 30)
+                        .background(MagpieTheme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(localized: "请求脱敏策略"))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(MagpieTheme.textPrimary)
+                        Text(String(localized: "覆盖全局隐私脱敏设置"))
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    }
+
+                    Spacer()
+
+                    Picker("", selection: Binding(
+                        get: {
+                            let key = agent.id.lowercased()
+                            return app.state?.settings?.agentRedact?[key] ?? ""
+                        },
+                        set: { mode in
+                            guard let client = app.client else { return }
+                            MagpieHaptics.light()
+                            Task {
+                                let ok = await actionVM.setAgentRedact(
+                                    client: client,
+                                    app: app,
+                                    agentID: agent.id,
+                                    mode: mode
+                                )
+                                if !ok, let err = actionVM.saveError {
+                                    onMessage(err)
+                                }
+                            }
+                        }
+                    )) {
+                        Text(String(localized: "跟随全局")).tag("")
+                        Text(String(localized: "始终脱敏")).tag("on")
+                        Text(String(localized: "不脱敏")).tag("off")
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
             }
             .magpieCard(padding: 0)
-        }
     }
 }
 

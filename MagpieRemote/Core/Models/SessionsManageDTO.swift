@@ -46,6 +46,9 @@ struct SessionManageItemDTO: Codable, Sendable, Hashable, Identifiable {
     var permanent: Bool?
     var via: String?
 
+    /// 跨 Agent 合并视图下的唯一选择键，避免不同 Agent 会话 ID 冲突。
+    var selectionKey: String { "\(agent ?? "")|\(id)" }
+
     enum CodingKeys: String, CodingKey {
         case agent, id, cwd, title, start, last, size, messages, files, deletable, permanent, via
     }
@@ -202,11 +205,14 @@ struct SessionManageSearchResponseDTO: Codable, Sendable {
 }
 
 struct SessionManageSearchHitDTO: Codable, Sendable, Identifiable, Hashable {
+    var agent: String?
     var id: String
     var before: String?
     var match: String?
     var after: String?
     var role: String?
+
+    var selectionKey: String { "\(agent ?? "")|\(id)" }
 }
 
 /// `POST /api/sessions/codex-provider` 迁移 Codex 会话归属提供方的结果。

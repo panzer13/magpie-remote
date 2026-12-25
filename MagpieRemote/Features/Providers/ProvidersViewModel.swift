@@ -383,7 +383,7 @@ final class ProvidersViewModel {
         name: String,
         key: String,
         protocolName: String? = nil,
-        weight: Int? = nil,
+        weight: Double? = nil,
         plan: String? = nil
     ) async -> Bool {
         var body: [String: Any] = ["Name": name, "Key": key]
@@ -636,6 +636,42 @@ final class ProvidersViewModel {
         )
     }
 
+    /// 开关账号配额窗口的「跟随时间节奏（Keep pace）」（`POST /api/provider/windowcap` 带 `pace`）。
+    func setWindowPace(client: MagpieAPIClient, id: String, account: String, windows: [String], pace: Bool) async -> Bool {
+        await simpleActionResult(
+            client: client,
+            path: "/api/provider/windowcap",
+            body: ["id": id, "account": account, "windows": windows, "pace": pace]
+        )
+    }
+
+    /// 设置允许使用该 Provider 的 Agent 列表；空数组表示全部 Agent 可用（`POST /api/provider/onlyagents`）。
+    func setOnlyAgents(client: MagpieAPIClient, id: String, agents: [String]) async -> Bool {
+        await simpleActionResult(
+            client: client,
+            path: "/api/provider/onlyagents",
+            body: ["id": id, "agents": agents]
+        )
+    }
+
+    /// 立即解除 Key / 账号的冷却或 xAI 对话暂停（`POST /api/gateway/unrest`）。
+    func unrestKey(client: MagpieAPIClient, key: String) async -> Bool {
+        guard !key.isEmpty else { return false }
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct Body: Encodable { let key: String }
+            _ = try await client.sendData(try Endpoint.post("/api/gateway/unrest", body: Body(key: key)))
+            await load(client: client)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
     /// 设置或清除单个 API Key 的手动余额（`POST /api/provider/keyownbalance`，`balance: nil` 清除）。
     func setKeyOwnBalance(
         client: MagpieAPIClient,
@@ -687,7 +723,7 @@ final class ProvidersViewModel {
         }
     }
 
-    func setAccountWeight(client: MagpieAPIClient, id: String, account: String, weight: Int) async {
+    func setAccountWeight(client: MagpieAPIClient, id: String, account: String, weight: Double) async {
         await simpleAction(
             client: client,
             path: "/api/provider/accountweight",

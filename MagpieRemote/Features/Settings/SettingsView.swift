@@ -78,6 +78,10 @@ struct SettingsModalState: Sendable {
             let names = stay.joined(separator: "、")
             lines.append(String(localized: "以下单机登录留在当前电脑：\(names)（在目标电脑请重新登录，或勾选「迁移单机订阅登录」）"))
         }
+        if let left = result.pluginsLeft, !left.isEmpty {
+            let names = left.joined(separator: "、")
+            lines.append(String(localized: "以下本地目录/文件插件未包含在备份中：\(names)"))
+        }
         let notice = lines.isEmpty ? nil : lines.joined(separator: "\n\n")
         handleBackupExported(path: result.path, notice: notice)
     }
@@ -1355,6 +1359,47 @@ private struct SettingsPrivacySectionView: View {
                 tint: MagpieTheme.purple,
                 isOn: SettingsBindings.bool(from: settings, key: "redactModel", fallback: false, onSet: onUpdateBool)
             )
+            SettingsRowDividerView()
+            SettingsToggleRowView(
+                title: String(localized: "全局脱敏开关"),
+                subtitle: String(localized: "关闭后停止所有脱敏（含自定义词），保留原有子规则"),
+                icon: "shield.lefthalf.filled",
+                tint: MagpieTheme.green,
+                isOn: Binding(
+                    get: { !(settings?.maskingOff ?? false) },
+                    set: { onUpdateBool("maskingOff", !$0) }
+                )
+            )
+            SettingsRowDividerView()
+            SettingsToggleRowView(
+                title: String(localized: "新建路由组默认脱敏"),
+                subtitle: String(localized: "新创建的路由组自动开启「总是脱敏」"),
+                icon: "shield.badge.plus",
+                tint: MagpieTheme.accent,
+                isOn: SettingsBindings.bool(from: settings, key: "redactNewGroups", fallback: false, onSet: onUpdateBool)
+            )
+            if let mounts = app.state?.netfs, !mounts.isEmpty {
+                SettingsRowDividerView()
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "externaldrive.badge.exclamationmark")
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.amber)
+                        Text(String(localized: "检测到网络文件系统（SQLite 锁风险）"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(MagpieTheme.amber)
+                    }
+                    ForEach(mounts) { m in
+                        Text("\(m.fs): \(m.dir)")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(MagpieTheme.amberSoft.opacity(0.45))
+            }
             SettingsRowDividerView()
             SettingsToggleRowView(
                 title: String(localized: "自定义词忽略大小写"),

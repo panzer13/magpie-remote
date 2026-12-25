@@ -245,10 +245,12 @@ struct GroupMemberDTO: Codable, Sendable, Identifiable, Hashable {
     var providerOff: Bool?
     var of: String?
     var effort: String?
+    var serves: String?
     var account: String?
     var billing: String?
     var fast: Bool?
     var canFast: Bool?
+    var fastExtra: Bool?
     var ultra: Bool?
     var ultraOK: Bool?
     var ownFast: Bool?
@@ -290,6 +292,7 @@ struct GroupModelRefDTO: Codable, Sendable, Identifiable, Hashable {
     var context: Int?
     var efforts: [String]?
     var canFast: Bool?
+    var fastExtra: Bool?
     var ultraOK: Bool?
     var ownFast: Bool?
     var images: Bool?
@@ -298,8 +301,24 @@ struct GroupModelRefDTO: Codable, Sendable, Identifiable, Hashable {
     var sub: Bool?
     var free: Bool?
     var zero: Bool?
+    /// 媒体/检索/语音模型用途标识（如 `image`、`video`、`embedding`、`rerank`、`speech`、`transcription`）。
+    var makes: String?
+    var serves: String?
 
     var displayName: String { name ?? id }
+
+    var kindLabel: String? {
+        switch (makes ?? serves ?? "").lowercased() {
+        case "image": return String(localized: "绘图")
+        case "video": return String(localized: "视频")
+        case "embedding": return String(localized: "嵌入")
+        case "rerank": return String(localized: "重排")
+        case "speech": return String(localized: "语音合成")
+        case "transcription": return String(localized: "语音转写")
+        case "decision": return String(localized: "决策")
+        default: return nil
+        }
+    }
 }
 
 /// `POST /api/groups/patterns` 返回的单个模式匹配与纠错建议（`patternSaid`）。
@@ -381,6 +400,7 @@ struct GroupDefaultsDTO: Codable, Sendable, Hashable {
     var sink: Bool? = nil
     var firstToken: Int? = nil
     var patience: Int? = nil
+    var redact: Bool? = nil
 }
 
 struct GroupClockDTO: Codable, Sendable, Hashable {
@@ -394,7 +414,10 @@ struct GroupsResponseDTO: Codable, Sendable {
     var models: [GroupModelRefDTO]?
     var pools: [GroupPoolDTO]?
     var deciders: [GroupModelRefDTO]?
+    var decisions: [GroupModelRefDTO]?
     var drawers: [GroupModelRefDTO]?
+    /// 可加入路由组的嵌入、重排、语音、转写、视频等非对话模型列表。
+    var media: [GroupModelRefDTO]?
     var found: Bool?
     var ofOne: Bool?
     var skip: [String]?

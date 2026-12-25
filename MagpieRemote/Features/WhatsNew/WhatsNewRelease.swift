@@ -122,6 +122,52 @@ enum WhatsNewCatalog {
     static func allReleases() -> [WhatsNewRelease] {
         [
             WhatsNewRelease(
+                version: "0.6.0",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.6.0")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.6.0-fractional-weights-providers",
+                        symbolName: "slider.horizontal.3",
+                        accentColor: .teal,
+                        title: String(localized: "小数权重兼容与提供商进阶控制"),
+                        summary: String(localized: "全面升级 accountWeights / weight 为 Double（支持 0.1 精度），并新增仅流式（streamOnly）、回放推理过程、余额刷新间隔与 OpenAI Decisions 端点配置。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.6.0-privacy-masking-agent-override",
+                        symbolName: "shield.lefthalf.filled",
+                        accentColor: .green,
+                        title: String(localized: "脱敏总开关、按 Agent 覆盖与高频排行"),
+                        summary: String(localized: "新增全局脱敏总开关、新建路由组默认脱敏、Codex Daybreak 策略与 NFS/SMB 网络文件系统提示；Agent 详情支持独立脱敏策略；脱敏审计接入 /api/masking/seen 白名单筛选。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.6.0-plugins-malware-keep",
+                        symbolName: "xmark.shield.fill",
+                        accentColor: .orange,
+                        title: String(localized: "恶意插件告警阻断与闲置保留"),
+                        summary: String(localized: "插件详情醒目展示 GHSA 恶意软件阻断公告与链接；30 天未用闲置横幅新增「保留」操作（batch-keep），不再重复提醒。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.6.0-artifacts-phase12-acl",
+                        symbolName: "person.badge.key.fill",
+                        accentColor: .indigo,
+                        title: String(localized: "Artifacts 作品管理升级与共享 ACL"),
+                        summary: String(localized: "支持作品图标、文件夹、置顶与归档，展示数据库与资源文件占用并支持清空与复制副本；新增新建/导入作品、自建共享站点配置及共享权限、邀请链接与审批管理。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.6.0-library-gateway-routing-icons",
+                        symbolName: "point.3.connected.trianglepath.dotted",
+                        accentColor: .purple,
+                        title: String(localized: "远程路由溯源、库安全扫描与新图标"),
+                        summary: String(localized: "兼容 Remote magpie 远端路由与规划接口、Gateway 取消勾选模型标记、Library 外部技能/MCP 安全扫描与指令预览；新增 delta、magnitude、packyapi 与 strata 图标。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
                 version: "0.5.0",
                 releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.5.0")!,
                 features: [

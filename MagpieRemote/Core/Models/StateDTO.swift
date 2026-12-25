@@ -29,6 +29,8 @@ struct StateDTO: Codable, Sendable {
     var gatewayWhy: String?
     /// `POST /api/agents/claude-folder` 创建或找到的 Claude Code 行 ID。
     var added: String?
+    /// 位于 NFS / SMB 等网络文件系统上的配置目录（SQLite 锁风险提示，仅 Linux 服务端）。
+    var netfs: [NetFSMountDTO]?
 
     init(
         agents: [AgentDTO] = [],
@@ -63,6 +65,7 @@ struct StateDTO: Codable, Sendable {
         self.recovered = nil
         self.gatewayWhy = nil
         self.added = nil
+        self.netfs = nil
     }
 
     init(from decoder: Decoder) throws {
@@ -85,6 +88,7 @@ struct StateDTO: Codable, Sendable {
         self.recovered = try? container.decodeIfPresent([JSONValue].self, forKey: .recovered)
         self.gatewayWhy = try? container.decodeIfPresent(String.self, forKey: .gatewayWhy)
         self.added = try? container.decodeIfPresent(String.self, forKey: .added)
+        self.netfs = try? container.decodeIfPresent([NetFSMountDTO].self, forKey: .netfs)
     }
 
     /// 展开某字段的可选模型：`list` 指向共享池，否则用字段自带 options。
@@ -110,4 +114,12 @@ struct JSRoutingDTO: Codable, Sendable, Identifiable, Hashable {
         if let name, !name.isEmpty { return name }
         return id
     }
+}
+
+/// 位于网络文件系统（NFS / SMB 等）上的 magpie 配置目录（`netfs.Mount`）。
+struct NetFSMountDTO: Codable, Sendable, Hashable, Identifiable {
+    var dir: String
+    var fs: String
+
+    var id: String { "\(fs)|\(dir)" }
 }

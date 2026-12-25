@@ -440,6 +440,11 @@ struct GroupPlanRowDTO: Codable, Sendable, Identifiable, Hashable {
         return model ?? member ?? "—"
     }
 
+    /// 上游 `Weighed.Used` / `routes.Seat.Used` 已是 0–100 百分比，直接裁剪，不做 0–1 缩放。
+    var percentUsed: Double? {
+        used.map { min(max($0, 0.0), 100.0) }
+    }
+
     enum CodingKeys: String, CodingKey {
         case rawID = "id"
         case provider, name, icon, who, user, kind, model, fixed, fast, ultra, routing, known

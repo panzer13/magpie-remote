@@ -745,10 +745,10 @@ final class UsageViewModel {
         )
     }
 
-    func loadQuotaHistory(client: MagpieAPIClient, days: Int = 7) async -> [JSONValue] {
+    func loadQuotaHistory(client: MagpieAPIClient, days: Int = 7) async -> [QuotaHistoryDTO] {
         (try? await client.send(
             .get("/api/usage/quotas/history", query: [URLQueryItem(name: "days", value: "\(days)")]),
-            as: [JSONValue].self,
+            as: [QuotaHistoryDTO].self,
             timeout: 30
         )) ?? []
     }

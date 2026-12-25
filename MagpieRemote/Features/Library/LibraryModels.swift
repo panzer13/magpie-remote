@@ -1210,6 +1210,58 @@ final class LibraryViewModel {
         (try? await client.send(.get("/api/library/check/commands"), as: [String: SkillScanSummaryDTO].self, timeout: 60)) ?? [:]
     }
 
+    /// 扫描 Agent 自带或项目内的技能 / MCP 服务器安全风险。
+    func scanFoundSkillsSummary(client: MagpieAPIClient) async -> [String: SkillScanSummaryDTO] {
+        (try? await client.send(.get("/api/library/check/found-skills"), as: [String: SkillScanSummaryDTO].self, timeout: 60)) ?? [:]
+    }
+
+    func scanFoundServersSummary(client: MagpieAPIClient) async -> [String: SkillScanSummaryDTO] {
+        (try? await client.send(.get("/api/library/check/found-servers"), as: [String: SkillScanSummaryDTO].self, timeout: 60)) ?? [:]
+    }
+
+    /// 预览指令主规则与子规则合并后写入 Agent 的内容（不落盘）。
+    func previewInstructions(
+        client: MagpieAPIClient,
+        agent: String,
+        texts: [String: String?],
+        subTexts: [String: [String: String?]] = [:]
+    ) async -> JSONValue? {
+        struct Body: Encodable {
+            let agent: String
+            let texts: [String: String?]
+            let subTexts: [String: [String: String?]]
+        }
+        return try? await client.send(
+            .post("/api/library/instr-preview", body: Body(agent: agent, texts: texts, subTexts: subTexts)),
+            as: JSONValue.self,
+            timeout: 30
+        )
+    }
+
+    /// 设置 MCP 工具某个参数的默认值（`value` 为 JSON 字符串，传 `""` 清除）。
+    func setServerToolDefault(client: MagpieAPIClient, server: String, tool: String, arg: String, value: String) async -> Bool {
+        await perform(client: client, path: "/api/library/servers/tool-default", body: ["name": server, "tool": tool, "arg": arg, "value": value])
+    }
+
+    /// 批量导入 Agent 中发现的 hooks。
+    func importSomeHooks(client: MagpieAPIClient, names: [String]) async -> Bool {
+        await perform(client: client, path: "/api/library/hooks/import-some", body: ["names": names])
+    }
+
+    /// 添加技能所引用的同仓技能。
+    func addSkillCalls(client: MagpieAPIClient, name: String) async -> Bool {
+        await perform(client: client, path: "/api/library/skills/add-calls", body: ["name": name])
+    }
+
+    /// 将项目技能发布为全局技能，或接管为该项目的库托管技能。
+    func promoteProjectSkillEverywhere(client: MagpieAPIClient, dir: String, path: String) async -> Bool {
+        await perform(client: client, path: "/api/library/projects/skill-everywhere", body: ["dir": dir, "path": path])
+    }
+
+    func adoptProjectSkill(client: MagpieAPIClient, dir: String, path: String) async -> Bool {
+        await perform(client: client, path: "/api/library/projects/skill-adopt", body: ["dir": dir, "path": path])
+    }
+
     /// 获取技能本地副本与资料库原版差异（`POST /api/library/skills/diff`）。
     func diffSkillCopy(client: MagpieAPIClient, name: String, path: String) async -> [LibraryFileDiffDTO] {
         struct Body: Encodable { let name: String; let path: String }
@@ -1460,15 +1512,26 @@ struct ArtifactDTO: Codable, Sendable, Identifiable, Hashable {
     var id: String
     var title: String
     var description: String?
+    var icon: String?
+    var folder: String?
+    var pinned: Bool?
+    var archived: Bool?
     var created: String?
     var updated: String?
     var url: String
     var versions: [ArtifactVersionDTO]
     var shared: String?
     var sharedVersion: Int?
+    var dbDocs: Int64?
+    var dbBytes: Int64?
+    var assetFiles: Int?
+    var assetBytes: Int64?
+    var totalBytes: Int64?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, description, created, updated, url, versions, shared, sharedVersion
+        case id, title, description, icon, folder, pinned, archived
+        case created, updated, url, versions, shared, sharedVersion
+        case dbDocs, dbBytes, assetFiles, assetBytes, totalBytes
     }
 
     init(from decoder: Decoder) throws {
@@ -1476,12 +1539,21 @@ struct ArtifactDTO: Codable, Sendable, Identifiable, Hashable {
         self.id = (try? c.decode(String.self, forKey: .id)) ?? ""
         self.title = (try? c.decode(String.self, forKey: .title)) ?? ""
         self.description = try? c.decodeIfPresent(String.self, forKey: .description)
+        self.icon = try? c.decodeIfPresent(String.self, forKey: .icon)
+        self.folder = try? c.decodeIfPresent(String.self, forKey: .folder)
+        self.pinned = try? c.decodeIfPresent(Bool.self, forKey: .pinned)
+        self.archived = try? c.decodeIfPresent(Bool.self, forKey: .archived)
         self.created = try? c.decodeIfPresent(String.self, forKey: .created)
         self.updated = try? c.decodeIfPresent(String.self, forKey: .updated)
         self.url = (try? c.decode(String.self, forKey: .url)) ?? ""
         self.versions = (try? c.decode([ArtifactVersionDTO].self, forKey: .versions)) ?? []
         self.shared = try? c.decodeIfPresent(String.self, forKey: .shared)
         self.sharedVersion = try? c.decodeIfPresent(Int.self, forKey: .sharedVersion)
+        self.dbDocs = try? c.decodeIfPresent(Int64.self, forKey: .dbDocs)
+        self.dbBytes = try? c.decodeIfPresent(Int64.self, forKey: .dbBytes)
+        self.assetFiles = try? c.decodeIfPresent(Int.self, forKey: .assetFiles)
+        self.assetBytes = try? c.decodeIfPresent(Int64.self, forKey: .assetBytes)
+        self.totalBytes = try? c.decodeIfPresent(Int64.self, forKey: .totalBytes)
     }
 
     /// 服务端返回的本地地址（例如 `http://127.0.0.1:PORT/a/<id>/`）需替换为当前连接的远端 Magpie 主机与端口。
@@ -1491,6 +1563,51 @@ struct ArtifactDTO: Codable, Sendable, Identifiable, Hashable {
         components.host = serverBaseURL.host
         components.port = serverBaseURL.port
         return components.url
+    }
+}
+
+/// `POST /api/artifacts/share-access` 响应体（`artifact.ShareAccessState`）。
+struct ArtifactShareAccessDTO: Codable, Sendable, Hashable {
+    var access: String?
+    var defaultRole: String?
+    var acl: [ArtifactShareACLEntryDTO]?
+    var requests: [ArtifactShareRequestDTO]?
+    var links: [ArtifactShareInviteLinkDTO]?
+}
+
+struct ArtifactShareACLEntryDTO: Codable, Sendable, Identifiable, Hashable {
+    var subject: String
+    var role: String
+    var label: String?
+    var created: Int64?
+
+    var id: String { subject }
+}
+
+struct ArtifactShareRequestDTO: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var visitor: String?
+    var name: String?
+    var note: String?
+    var status: String?
+    var created: Int64?
+}
+
+struct ArtifactShareInviteLinkDTO: Codable, Sendable, Identifiable, Hashable {
+    var token: String?
+    var linkID: String?
+    var url: String?
+    var role: String?
+    var maxUses: Int?
+    var uses: Int?
+    var exp: Int64?
+
+    var id: String { linkID ?? token ?? url ?? UUID().uuidString }
+
+    enum CodingKeys: String, CodingKey {
+        case token
+        case linkID = "id"
+        case url, role, maxUses, uses, exp
     }
 }
 

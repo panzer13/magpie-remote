@@ -847,6 +847,44 @@ final class RoutingViewModel {
         return try? await client.send(.get("/api/gateway/route", query: query), as: GatewayRouteDTO.self)
     }
 
+    /// `GET /api/gateway/remote-route` 查询 Remote magpie 远端节点的内部路由详情。
+    func fetchRemoteRoute(
+        client: MagpieAPIClient,
+        provider: String,
+        routeID: Int64,
+        key: String? = nil,
+        atMillis: Int64? = nil
+    ) async -> GatewayRouteDTO? {
+        var query = [
+            URLQueryItem(name: "provider", value: provider),
+            URLQueryItem(name: "route", value: "\(routeID)")
+        ]
+        if let key, !key.isEmpty { query.append(URLQueryItem(name: "key", value: key)) }
+        if let atMillis, atMillis > 0 { query.append(URLQueryItem(name: "at", value: "\(atMillis)")) }
+        struct Resp: Decodable {
+            var route: GatewayRouteDTO?
+            var error: String?
+        }
+        return (try? await client.send(.get("/api/gateway/remote-route", query: query), as: Resp.self))?.route
+    }
+
+    /// `GET /api/gateway/remote-plan` 获取 Remote magpie 远端模型的路由组规划。
+    func fetchRemotePlan(
+        client: MagpieAPIClient,
+        provider: String,
+        model: String,
+        key: String? = nil,
+        fresh: Bool = false
+    ) async -> JSONValue? {
+        var query = [
+            URLQueryItem(name: "provider", value: provider),
+            URLQueryItem(name: "model", value: model)
+        ]
+        if let key, !key.isEmpty { query.append(URLQueryItem(name: "key", value: key)) }
+        if fresh { query.append(URLQueryItem(name: "fresh", value: "1")) }
+        return try? await client.send(.get("/api/gateway/remote-plan", query: query), as: JSONValue.self)
+    }
+
     /// `GET /api/archive?date=<date>&id=<id>` 读取归档的请求/响应预览。
     func fetchArchive(client: MagpieAPIClient, archiveRef: String) async throws -> ArchivePreviewDTO {
         let parts = archiveRef.split(separator: "/", maxSplits: 1)
@@ -1031,7 +1069,7 @@ enum RoutingFormat {
         case "smart": return String(localized: "智能")
         case "order": return String(localized: "顺序故障转移")
         case "rotate": return String(localized: "轮询")
-        case "usage": return String(localized: "用量最少")
+        case "usage": return String(localized: "最少使用")
         case "pace": return String(localized: "到期前用完")
         case "weight": return String(localized: "按权重")
         case "fast", "fastest", "speed": return String(localized: "速度优先")
@@ -1085,6 +1123,10 @@ enum RoutingFormat {
 
         if (route.order?.count ?? 0) > 1 {
             let target = route.provider ?? String(localized: "备用席位")
+            if let kind = route.kind?.lowercased(),
+               ["image", "video", "embedding", "rerank", "speech", "transcription"].contains(kind) {
+                return String(localized: "\(agentName) 发起媒体/检索请求 \(modelName)：已从 \(route.order?.count ?? 0) 个可用席位中选择 \(target) 应答（按请求量/顺序/单价排序），耗时 \(latency(route.millis))。")
+            }
             return String(localized: "\(agentName) 请求 \(modelName)：经历首轮故障转移，最终由 \(target) 成功接单，耗时 \(latency(route.millis))。")
         }
 

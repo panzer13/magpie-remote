@@ -308,6 +308,29 @@ struct SessionsManageSheet: View {
     private var agentsPicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                if viewModel.canShowAllAgents {
+                    Button {
+                        selectedIDs = []
+                        sessionSearchText = ""
+                        viewModel.searchHits = []
+                        viewModel.codexMigrateResult = nil
+                        guard let client = app.client else { return }
+                        Task { await viewModel.load(client: client, agent: "*") }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "square.grid.2x2")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text(String(localized: "全部"))
+                                .font(.caption.weight(.medium))
+                            Text("\(viewModel.allAgentsTotalCount)")
+                                .font(.system(size: 9.5, design: .monospaced))
+                                .foregroundStyle(MagpieTheme.textMuted)
+                        }
+                        .magpieChip(isSelected: viewModel.selectedAgent == "*")
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 ForEach(viewModel.agents) { agent in
                     Button {
                         selectedIDs = []
@@ -345,14 +368,14 @@ struct SessionsManageSheet: View {
                     detail: String(localized: "\(viewModel.sessions.count) 个")
                 )
                 Spacer()
-                if !viewModel.sessions.isEmpty {
+                if !viewModel.sessions.isEmpty && viewModel.selectedAgent != "*" {
                     Button(selectedIDs.count == viewModel.sessions.count
                            ? String(localized: "取消全选")
                            : String(localized: "全选")) {
                         if selectedIDs.count == viewModel.sessions.count {
                             selectedIDs = []
                         } else {
-                            selectedIDs = Set(viewModel.sessions.map(\.id))
+                            selectedIDs = Set(viewModel.sessions.map(\.selectionKey))
                         }
                     }
                     .font(.caption.weight(.semibold))
@@ -365,7 +388,12 @@ struct SessionsManageSheet: View {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
                     .foregroundStyle(MagpieTheme.textMuted)
-                TextField(String(localized: "按当前 Agent 搜索会话全文（至少 2 个字）…"), text: $sessionSearchText)
+                TextField(
+                    viewModel.selectedAgent == "*"
+                        ? String(localized: "跨全部 Agent 搜索会话全文（至少 2 个字）…")
+                        : String(localized: "按当前 Agent 搜索会话全文（至少 2 个字）…"),
+                    text: $sessionSearchText
+                )
                     .font(.caption)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -408,20 +436,20 @@ struct SessionsManageSheet: View {
                     Text(String(localized: "全文命中 \(viewModel.searchHits.count) 个会话"))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(MagpieTheme.accent)
-                    ForEach(viewModel.searchHits.prefix(15)) { hit in
+                    ForEach(viewModel.searchHits.prefix(15), id: \.selectionKey) { hit in
                         Button {
-                            if selectedIDs.contains(hit.id) {
-                                selectedIDs.remove(hit.id)
+                            if selectedIDs.contains(hit.selectionKey) {
+                                selectedIDs.remove(hit.selectionKey)
                             } else {
-                                selectedIDs.insert(hit.id)
+                                selectedIDs.insert(hit.selectionKey)
                             }
                         } label: {
                             HStack(alignment: .top, spacing: 8) {
-                                Image(systemName: selectedIDs.contains(hit.id) ? "checkmark.circle.fill" : "circle")
+                                Image(systemName: selectedIDs.contains(hit.selectionKey) ? "checkmark.circle.fill" : "circle")
                                     .font(.caption)
-                                    .foregroundStyle(selectedIDs.contains(hit.id) ? MagpieTheme.accent : MagpieTheme.border)
+                                    .foregroundStyle(selectedIDs.contains(hit.selectionKey) ? MagpieTheme.accent : MagpieTheme.border)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(hit.id)
+                                    Text(hit.agent.map { "\($0) · \(hit.id)" } ?? hit.id)
                                         .font(.system(size: 10, design: .monospaced))
                                         .foregroundStyle(MagpieTheme.textMuted)
                                     Text("\(hit.before ?? "")\(hit.match ?? "")\(hit.after ?? "")")
@@ -467,7 +495,7 @@ struct SessionsManageSheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 20)
             } else {
-                ForEach(viewModel.sessions) { session in
+                ForEach(viewModel.sessions, id: \.selectionKey) { session in
                     sessionRow(session)
                 }
 
@@ -527,16 +555,16 @@ struct SessionsManageSheet: View {
 
     private func sessionRow(_ session: SessionManageItemDTO) -> some View {
         Button {
-            if selectedIDs.contains(session.id) {
-                selectedIDs.remove(session.id)
+            if selectedIDs.contains(session.selectionKey) {
+                selectedIDs.remove(session.selectionKey)
             } else {
-                selectedIDs.insert(session.id)
+                selectedIDs.insert(session.selectionKey)
             }
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: selectedIDs.contains(session.id) ? "checkmark.circle.fill" : "circle")
+                Image(systemName: selectedIDs.contains(session.selectionKey) ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 17))
-                    .foregroundStyle(selectedIDs.contains(session.id) ? MagpieTheme.accent : MagpieTheme.border)
+                    .foregroundStyle(selectedIDs.contains(session.selectionKey) ? MagpieTheme.accent : MagpieTheme.border)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(session.title?.isEmpty == false ? session.title! : String(localized: "未命名会话"))
@@ -545,6 +573,12 @@ struct SessionsManageSheet: View {
                         .lineLimit(1)
 
                     HStack(spacing: 6) {
+                        if viewModel.selectedAgent == "*", let agentID = session.agent, !agentID.isEmpty {
+                            let agentInfo = viewModel.agents.first { $0.agent == agentID }
+                            MagpieIconView(icon: agentInfo?.icon ?? agentID, name: agentInfo?.displayName ?? agentID, size: 13, cornerRadius: 3)
+                            Text(agentInfo?.displayName ?? agentID)
+                            Text("·")
+                        }
                         if let last = session.last {
                             Text(SessionDate.short(last))
                         }
@@ -619,12 +653,11 @@ struct SessionsManageSheet: View {
     }
 
     private func deleteSelected() {
-        guard let client = app.client, let agent = viewModel.selectedAgent else { return }
-        let ids = Array(selectedIDs)
+        guard let client = app.client else { return }
+        let keys = Array(selectedIDs)
         selectedIDs = []
         Task {
-            await viewModel.delete(client: client, agent: agent, ids: ids)
-            await viewModel.load(client: client, agent: agent)
+            await viewModel.deleteSelected(client: client, keys: keys)
         }
     }
 
@@ -637,7 +670,11 @@ struct SessionsManageSheet: View {
 
     private func migrateSelectedCodexSessions() {
         guard let client = app.client else { return }
-        let ids = Array(selectedIDs)
+        let ids = selectedIDs.compactMap { key -> String? in
+            let parts = key.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2 else { return key }
+            return String(parts[1])
+        }
         let target = codexTargetProvider.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !ids.isEmpty, !target.isEmpty else { return }
         Task {

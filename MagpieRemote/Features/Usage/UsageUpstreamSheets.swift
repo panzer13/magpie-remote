@@ -9,7 +9,7 @@ struct UsageQuotaHistorySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var days = 7
-    @State private var history: [JSONValue] = []
+    @State private var history: [QuotaHistoryDTO] = []
     @State private var offCheckins: [QuotaItemDTO] = []
     @State private var isLoading = true
     @State private var notice: String?
@@ -86,17 +86,18 @@ struct UsageQuotaHistorySheet: View {
                     }
                 }
 
-                Section(String(localized: "历史配额曲线（\(history.count)）")) {
+                let series = historySeries
+                Section(String(localized: "历史配额曲线（\(series.count)）")) {
                     if isLoading {
                         ProgressView(String(localized: "加载历史曲线…"))
                             .frame(maxWidth: .infinity)
-                    } else if history.isEmpty {
+                    } else if series.isEmpty {
                         Text(String(localized: "当前周期暂无历史配额采样点。"))
                             .font(.caption)
                             .foregroundStyle(MagpieTheme.textMuted)
                     } else {
-                        ForEach(Array(history.enumerated()), id: \.offset) { _, item in
-                            QuotaHistorySeriesRow(raw: item)
+                        ForEach(series, id: \.id) { item in
+                            QuotaHistorySeriesRow(title: item.title, line: item.line)
                         }
                     }
                 }
@@ -140,6 +141,17 @@ struct UsageQuotaHistorySheet: View {
         }
     }
 
+    private var historySeries: [(id: String, title: String, line: QuotaHistoryLineDTO)] {
+        history.enumerated().flatMap { accIdx, account in
+            (account.lines ?? []).enumerated().map { lineIdx, line in
+                let title = [account.provider, account.user ?? "", line.name]
+                    .filter { !$0.isEmpty }
+                    .joined(separator: " · ")
+                return (id: "\(accIdx)-\(lineIdx)-\(account.id)-\(line.id)", title: title, line: line)
+            }
+        }
+    }
+
     private func reload() async {
         guard let client = app.client else {
             isLoading = false
@@ -173,21 +185,13 @@ struct UsageQuotaHistorySheet: View {
 }
 
 private struct QuotaHistorySeriesRow: View {
-    let raw: JSONValue
-
-    private var title: String {
-        let p = raw.string("provider") ?? ""
-        let u = raw.string("user") ?? ""
-        let w = raw.string("window") ?? ""
-        return [p, u, w].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
+    let title: String
+    let line: QuotaHistoryLineDTO
 
     private var points: [(idx: Int, left: Double)] {
-        guard let arr = raw.objectValue?["points"]?.arrayValue else { return [] }
-        return arr.enumerated().compactMap { idx, item in
-            let used = item.double("used") ?? 0
-            let pct = used <= 1.0 ? (1.0 - used) * 100.0 : max(0, 100.0 - used)
-            return (idx, max(0, min(100, pct)))
+        (line.points ?? []).enumerated().compactMap { idx, item in
+            guard let left = item.percentLeft else { return nil }
+            return (idx, left)
         }
     }
 

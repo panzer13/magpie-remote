@@ -28,7 +28,9 @@ struct ProvidersView: View {
     private func filtered(_ list: [ProviderDTO]) -> [ProviderDTO] {
         if searchText.isEmpty { return list }
         return list.filter {
+            $0.shownName.localizedCaseInsensitiveContains(searchText) ||
             $0.name.localizedCaseInsensitiveContains(searchText) ||
+            ($0.vendorName?.localizedCaseInsensitiveContains(searchText) ?? false) ||
             $0.id.localizedCaseInsensitiveContains(searchText) ||
             ($0.host?.localizedCaseInsensitiveContains(searchText) ?? false)
         }
@@ -698,9 +700,16 @@ private struct ProviderCard: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(provider.name)
+                    Text(provider.shownName)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(provider.isOff ? MagpieTheme.textMuted : MagpieTheme.textPrimary)
+
+                    if let vendor = provider.vendorName, !vendor.isEmpty, vendor != provider.shownName {
+                        Text(vendor)
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.textMuted)
+                            .lineLimit(1)
+                    }
 
                     if let backText = offUntilText {
                         Text(backText)

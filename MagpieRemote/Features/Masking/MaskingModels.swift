@@ -144,12 +144,33 @@ struct MaskingSeenDTO: Codable, Sendable, Identifiable, Hashable {
     var n: Int
     var requests: Int
     var last: String?
+    /// 是否已在 `RedactAllow` 白名单中（不再脱敏）。
+    var allowed: Bool?
 
     var id: String { p }
 
     var lastDate: Date? {
         guard let last else { return nil }
         return MagpieDateFormat.parseISO8601(last)
+    }
+}
+
+/// `GET /api/masking/seen` 响应体。
+struct MaskingSeenResponseDTO: Codable, Sendable {
+    var values: [MaskingSeenDTO] = []
+    var unknown: Bool?
+
+    enum CodingKeys: String, CodingKey { case values, unknown }
+
+    init(values: [MaskingSeenDTO] = [], unknown: Bool? = nil) {
+        self.values = values
+        self.unknown = unknown
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.values = (try? c.decode([MaskingSeenDTO].self, forKey: .values)) ?? []
+        self.unknown = try? c.decodeIfPresent(Bool.self, forKey: .unknown)
     }
 }
 
@@ -513,6 +534,9 @@ final class MaskingViewModel {
     var providerFilter = ""
     var query = ""
     var hasUnknownSearchValues = false
+    /// `GET /api/masking/seen` 返回的去重高频脱敏值排行与白名单过滤。
+    var seenValues: [MaskingSeenDTO] = []
+    var hideAllowedInSeen = false
 
     /// 记住关闭脱敏前的「个人信息 (PII)」开关状态，再次一键开启时按原样恢复。
     private var rememberedPersonal = false
@@ -579,6 +603,7 @@ final class MaskingViewModel {
             records = r.records
             hasMore = r.more
             hasUnknownSearchValues = r.unknown == true
+            await loadSeen(client: client)
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
@@ -634,6 +659,17 @@ final class MaskingViewModel {
             hasUnknownSearchValues = r.unknown == true
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func loadSeen(client: MagpieAPIClient) async {
+        var q: [URLQueryItem] = [URLQueryItem(name: "days", value: "\(days)")]
+        if !kindFilter.isEmpty { q.append(URLQueryItem(name: "kind", value: kindFilter)) }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { q.append(URLQueryItem(name: "q", value: trimmed)) }
+        if hideAllowedInSeen { q.append(URLQueryItem(name: "hide", value: "allowed")) }
+        if let resp = try? await client.send(.get("/api/masking/seen", query: q), as: MaskingSeenResponseDTO.self) {
+            seenValues = resp.values
         }
     }
 

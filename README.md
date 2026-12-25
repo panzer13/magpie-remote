@@ -34,7 +34,28 @@
 - **Smooth and responsive** — `@Observable` unidirectional data flow with layered rendering; long lists stay stable at 120Hz ProMotion.
 - **Secure and clean** — zero third-party dependencies; Web Keys and passwords live in the system Keychain, and networking uses native `URLSession`.
 
-## 🆕 What's New in v0.5.0
+## 🆕 What's New in v0.7.0
+
+Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7577`** (from `v0.1.7217`):
+
+- **Served Check & Contract Compatibility** — Updated `ProviderDTO.servedCheck` to accept both upstream `Int` account counts and legacy `Bool`, fixed `DavSyncStatusDTO.notice` object decoding, and added optional DTO parity fields across providers, gateway keys, groups, and cloud sync.
+- **Backup Plugin Confirmation Flow** — Integrated `POST /api/backup/look` before `POST /api/backup/import` with selectable plugin installation, backward-compatible fallback for older servers, and full `plugins` / `pluginsSkipped` / `pluginsLeft` / `pluginErrors` reporting.
+- **Providers** — Upgraded cooldown policy to three modes (quota or rate limit / quota only / never), added subscription `displayName` editing with `vendorName` search, `onlyAgents` allowlist management, account window **Keep pace** toggles, and xAI refused-conversation notices with one-tap **Try now** (`POST /api/gateway/unrest`).
+- **Gateway Keys** — Added per-key reasoning effort range limits (`efforts-key`) and daily Skydive minute quotas (`skydive-key`) with live badges.
+- **Groups, Routing & Sessions** — Folded manually disabled user routing groups, surfaced media/retrieval models (`embedding`, `rerank`, `speech`, `transcription`, `video`) in member pickers, added token-limit pause rule helper, aligned media routing explanations, and added the cross-agent **All** (`agent=*`) session view with composite `(agent, id)` selection keys.
+- **Sync & Plugins** — Added custom `User-Agent` configuration for S3/WebDAV sync, pre-install ban-risk badges matching upstream `riskmark.js`, and registry wait host indicators.
+
+## v0.6.0 Highlights
+
+Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7217`** (from `v0.1.6760`):
+
+- **Fractional Weights & Provider Controls** — Upgraded `accountWeights` / `weight` to `Double` (0.1 precision, preventing decode failures), and added `streamOnly`, `replayReasoning`, `balanceEvery`, and OpenAI `decisions` endpoint support.
+- **Privacy, Masking & Per-Agent Overrides** — Added global masking master switch (`maskingOff`), `redactNewGroups`, `codexDaybreak`, NFS/SMB `netfs` warning banner, per-agent masking policy (`POST /api/settings/agent-redact`), and `/api/masking/seen` allowlist filtering.
+- **Plugin Security** — Prominent GHSA malware blocking banner with advisory link (`plugin.Malware`) and one-tap **Keep** action (`batch-keep`) on idle plugin notices.
+- **Artifacts Phase 12 & Share ACL** — Item metadata (`icon`, `folder`, `pinned`, `archived`), DB/asset storage stats & clearing, duplicate, new artifact creation, import from share link, self-hosted share site setup, and full share access ACL / invite links / request approvals.
+- **Routing, Library & Icons** — Added Remote magpie `remote-route` & `remote-plan` helpers, Gateway `unticked` badges, Library found skill/server security checks & instruction preview, plus `delta`, `magnitude`, `packyapi`, and `strata` vector icons.
+
+## v0.5.0 Highlights
 
 Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.6760`** (from `v0.1.6236`):
 

@@ -131,12 +131,10 @@ struct QuotaItemDTO: Codable, Sendable, Identifiable, Hashable {
             return numStr
         }
 
+        /// 上游 `QuotaWindow.Used` 已是 0–100 百分比（部分上游未裁剪，如 `readZhipuPlan`），与 Web 控制台 `to100` 一致，不做 0–1 缩放。
         var percentUsed: Double {
             guard let used else { return 0.0 }
-            if used <= 1.0 {
-                return used * 100.0
-            }
-            return min(used, 100.0)
+            return min(max(used, 0.0), 100.0)
         }
 
         var periodLabel: String? {
@@ -542,6 +540,7 @@ struct SpendCapCardDTO: Codable, Sendable, Identifiable, Hashable {
     var amount: Double?
     var currency: String?
     var spent: Double?
+    var used: Int64?
     var reset: String?
     var held: Bool?
     var unknown: Bool?
@@ -588,6 +587,32 @@ struct UsageAccountDTO: Codable, Sendable, Identifiable {
     var providers: [String]?
 
     var displayName: String { (name?.isEmpty == false ? name! : id) }
+}
+
+/// `GET /api/usage/quotas/history` 单账号配额历史（upstream `provider.QuotaHistory`）。
+struct QuotaHistoryDTO: Codable, Sendable, Identifiable, Hashable {
+    var provider: String
+    var user: String?
+    var lines: [QuotaHistoryLineDTO]?
+
+    var id: String { "\(provider)-\(user ?? "")" }
+}
+
+struct QuotaHistoryLineDTO: Codable, Sendable, Identifiable, Hashable {
+    var name: String
+    var points: [QuotaHistoryPointDTO]?
+
+    var id: String { name }
+}
+
+struct QuotaHistoryPointDTO: Codable, Sendable, Hashable {
+    var at: String?
+    var left: Double?
+
+    /// 上游 `QuotaPoint.Left` 已是 0–100 剩余百分比，直接裁剪，不做 0–1 缩放。
+    var percentLeft: Double? {
+        left.map { min(max($0, 0.0), 100.0) }
+    }
 }
 
 // MARK: - Heatmap

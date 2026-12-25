@@ -661,7 +661,8 @@ struct MaskingListSection: View {
         } else if items.isEmpty {
             emptyRecordsCard
         } else {
-            let maxCount = max(1, items.first?.n ?? 1)
+            let ranked = viewModel.seenValues.isEmpty ? items : viewModel.seenValues
+            let maxCount = max(1, ranked.first?.n ?? 1)
             let summaryKinds = summary?.kinds ?? []
 
             VStack(alignment: .leading, spacing: 6) {
@@ -670,14 +671,21 @@ struct MaskingListSection: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(MagpieTheme.textMuted)
                     Spacer()
-                    Text(String(localized: "点击某项按该类型筛选请求"))
-                        .font(.caption2)
-                        .foregroundStyle(MagpieTheme.textMuted)
+                    Button {
+                        viewModel.hideAllowedInSeen.toggle()
+                        MagpieHaptics.light()
+                        Task { if let client = app.client { await viewModel.loadSeen(client: client) } }
+                    } label: {
+                        Text(viewModel.hideAllowedInSeen ? String(localized: "显示已加白") : String(localized: "隐藏已加白"))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(viewModel.hideAllowedInSeen ? MagpieTheme.accent : MagpieTheme.textMuted)
+                    }
+                    .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 2)
 
                 VStack(spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    ForEach(Array(ranked.enumerated()), id: \.element.id) { index, item in
                         let dotColor = MaskingFormat.kindColor(item.kind, in: summaryKinds)
                         let ratio = max(0.04, Double(item.n) / Double(maxCount))
 
@@ -707,6 +715,14 @@ struct MaskingListSection: View {
                                             .font(.system(size: 11.5))
                                             .foregroundStyle(MagpieTheme.textSecondary)
                                             .lineLimit(1)
+                                        if item.allowed == true {
+                                            Text(String(localized: "已加白"))
+                                                .font(.system(size: 9.5, weight: .semibold))
+                                                .foregroundStyle(MagpieTheme.green)
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 1.5)
+                                                .background(MagpieTheme.greenSoft, in: Capsule())
+                                        }
                                     }
 
                                     HStack(spacing: 6) {

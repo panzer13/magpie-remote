@@ -131,6 +131,7 @@ enum PluginFormat {
 final class PluginsViewModel {
     var plugins: [PluginEntryDTO] = []
     var leftovers: [PluginLeftoverDTO] = []
+    var waitingHosts: [String: String] = [:]
     var listings: [PluginListingDTO] = []
     var searchHits: [PluginSearchHitDTO] = []
     var updates: PluginUpdatesDTO?
@@ -167,6 +168,7 @@ final class PluginsViewModel {
     func apply(_ state: PluginsResponseDTO) {
         self.plugins = state.plugins
         self.leftovers = state.leftovers ?? []
+        self.waitingHosts = state.waiting ?? [:]
         self.hasBun = state.bun ?? false
         self.bunVersion = state.bunVersion
         self.isMirrorOn = state.mirror ?? false
@@ -732,5 +734,25 @@ final class PluginsViewModel {
             as: SkillScanReportDTO.self,
             timeout: 30
         )
+    }
+
+    /// 保留闲置插件，不再提示 30 天未用横幅（`POST /api/plugins/batch-keep`）。
+    func keepPlugins(client: MagpieAPIClient, specs: [String]) async {
+        guard !specs.isEmpty else { return }
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct KeepBody: Encodable { var Specs: [String] }
+            let state: PluginsResponseDTO = try await client.send(
+                .post("/api/plugins/batch-keep", body: KeepBody(Specs: specs)),
+                as: PluginsResponseDTO.self
+            )
+            apply(state)
+            lastAction = String(localized: "已保留，不再提示闲置")
+            MagpieHaptics.success()
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
     }
 }
