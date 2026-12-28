@@ -37,7 +37,8 @@ final class SessionsManageViewModel {
         selectedAgent = target
         var query: [URLQueryItem] = [
             URLQueryItem(name: "limit", value: "\(pageSize)"),
-            URLQueryItem(name: "offset", value: "\(offset)")
+            URLQueryItem(name: "offset", value: "\(offset)"),
+            URLQueryItem(name: "effort", value: "0")
         ]
         if let target {
             query.append(URLQueryItem(name: "agent", value: target))
@@ -72,6 +73,49 @@ final class SessionsManageViewModel {
 
     func setReads(client: MagpieAPIClient, all: Bool, agents: [String]) async {
         await post(client, path: "/api/sessions/reads", body: ["all": all, "agents": agents])
+    }
+
+    /// 添加或移除会话自定义标签（`POST /api/sessions/labels`）。
+    @discardableResult
+    func setLabel(
+        client: MagpieAPIClient,
+        sessions items: [SessionManageItemDTO],
+        label: String,
+        on: Bool
+    ) async -> Bool {
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !items.isEmpty, !trimmed.isEmpty else { return false }
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        struct SessionRef: Encodable { let agent: String; let id: String }
+        struct Body: Encodable { let sessions: [SessionRef]; let label: String; let on: Bool }
+        struct Response: Decodable { let label: String?; let labels: [SessionLabelCountDTO]? }
+        do {
+            let refs = items.map { SessionRef(agent: $0.agent ?? selectedAgent ?? "", id: $0.id) }
+            let res = try await client.send(
+                .post("/api/sessions/labels", body: Body(sessions: refs, label: trimmed, on: on)),
+                as: Response.self
+            )
+            let finalLabel = res.label ?? trimmed
+            let keys = Set(items.map(\.selectionKey))
+            if var list = data?.sessions {
+                for idx in list.indices where keys.contains(list[idx].selectionKey) {
+                    var current = (list[idx].labels ?? []).filter { $0 != finalLabel }
+                    if on { current.append(finalLabel) }
+                    list[idx].labels = current.isEmpty ? nil : current
+                }
+                data?.sessions = list
+            }
+            if let updatedLabels = res.labels {
+                data?.labels = updatedLabels
+            }
+            MagpieHaptics.light()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
     }
 
     func delete(client: MagpieAPIClient, agent: String, ids: [String]) async {

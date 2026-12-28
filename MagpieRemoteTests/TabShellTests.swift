@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import SwiftUI
 import UIKit
 import XCTest
 @testable import MagpieRemote
@@ -164,5 +165,49 @@ final class TabShellTests: XCTestCase {
             openMoreOnAppear: false
         )
         XCTAssertEqual(controller.barController.systemBar.selectedTab?.identifier, "magpie.tab.more")
+
+        // Verify pinned tab directly hosts a real SwiftUI controller inside its dedicated slot container
+        let agentsTab = controller.barController.systemBar.tabs.first { $0.identifier == "magpie.tab.agents" }
+        XCTAssertNotNil(agentsTab?.viewController)
+        agentsTab?.viewController?.loadViewIfNeeded()
+        XCTAssertTrue(agentsTab?.viewController?.children.first is UIHostingController<AnyView>)
+
+        // Promote Library from overflow slot to pinned, then demote back to overflow without losing identity or crashing
+        let customPinned: [AppPage] = [.agents, .sessions, .providers, .routing]
+        let customUnpinned = AppPage.allCases.filter { $0 != .more && !customPinned.contains($0) }
+        controller.update(
+            selection: .library,
+            pinnedTabs: customPinned,
+            unpinnedTabs: customUnpinned,
+            openMoreOnAppear: false
+        )
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(controller.barController.systemBar.selectedTab?.identifier, "magpie.tab.more")
+        controller.barController.systemBar.selectedViewController?.loadViewIfNeeded()
+        let overflowHost = controller.barController.systemBar.selectedViewController?.children.first
+        XCTAssertTrue(overflowHost is UIHostingController<AnyView>)
+
+        let pinnedWithLibrary: [AppPage] = [.agents, .sessions, .library, .providers]
+        let unpinnedWithoutLibrary = AppPage.allCases.filter { $0 != .more && !pinnedWithLibrary.contains($0) }
+        controller.update(
+            selection: .library,
+            pinnedTabs: pinnedWithLibrary,
+            unpinnedTabs: unpinnedWithoutLibrary,
+            openMoreOnAppear: false
+        )
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(controller.barController.systemBar.selectedTab?.identifier, "magpie.tab.library")
+        controller.barController.systemBar.selectedViewController?.loadViewIfNeeded()
+        XCTAssertTrue(controller.barController.systemBar.selectedViewController?.children.first === overflowHost)
+
+        controller.update(
+            selection: .library,
+            pinnedTabs: customPinned,
+            unpinnedTabs: customUnpinned,
+            openMoreOnAppear: false
+        )
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(controller.barController.systemBar.selectedTab?.identifier, "magpie.tab.more")
+        XCTAssertTrue(controller.barController.systemBar.selectedViewController?.children.first === overflowHost)
     }
 }

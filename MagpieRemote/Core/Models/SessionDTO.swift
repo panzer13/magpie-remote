@@ -23,12 +23,13 @@ struct SessionDTO: Codable, Sendable, Identifiable, Hashable {
     /// 子代理列表及包含全部子代理在内的完整用量汇总（`whole`）。
     var subagents: [SessionSubagentItemDTO]? = nil
     var whole: SessionWholeDTO? = nil
+    var labels: [String]? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, agent, name, icon, title, cwd, resume, cost, input, output
         case cacheRead = "cache_read"
         case cacheWrite = "cache_write"
-        case last, carry, subagents, whole, permanent, history
+        case last, carry, subagents, whole, permanent, history, labels
     }
 
     var displayTitle: String {

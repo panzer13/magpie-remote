@@ -147,6 +147,8 @@ final class UsageViewModel {
             if !ledgerProvider.isEmpty { query.append(URLQueryItem(name: "provider", value: ledgerProvider)) }
             if !ledgerAgent.isEmpty { query.append(URLQueryItem(name: "agent", value: ledgerAgent)) }
             if !ledgerPurpose.isEmpty { query.append(URLQueryItem(name: "purpose", value: ledgerPurpose)) }
+            if !ledgerComputer.isEmpty { query.append(URLQueryItem(name: "computer", value: ledgerComputer)) }
+            if !ledgerLabel.isEmpty { query.append(URLQueryItem(name: "label", value: ledgerLabel)) }
 
             let response: UsageLedgerDTO = try await client.send(
                 .get("/api/usage/requests", query: query),
@@ -182,6 +184,8 @@ final class UsageViewModel {
             if !ledgerProvider.isEmpty { query.append(URLQueryItem(name: "provider", value: ledgerProvider)) }
             if !ledgerAgent.isEmpty { query.append(URLQueryItem(name: "agent", value: ledgerAgent)) }
             if !ledgerPurpose.isEmpty { query.append(URLQueryItem(name: "purpose", value: ledgerPurpose)) }
+            if !ledgerComputer.isEmpty { query.append(URLQueryItem(name: "computer", value: ledgerComputer)) }
+            if !ledgerLabel.isEmpty { query.append(URLQueryItem(name: "label", value: ledgerLabel)) }
             heatmap = try await client.send(
                 .get("/api/usage/heatmap", query: query),
                 as: UsageHeatmapDTO.self,
@@ -189,6 +193,46 @@ final class UsageViewModel {
             )
         } catch {
             // 热力图失败不覆盖其他数据
+        }
+    }
+
+    var ledgerComputer = ""
+    var ledgerLabel = ""
+
+    /// 请求账本直接跳转到指定页（1-indexed，`3467bc9`）。
+    func loadLedgerPage(client: MagpieAPIClient, page: Int) async {
+        let clampedPage = max(1, page)
+        ledgerOffset = (clampedPage - 1) * pageSize
+        isLedgerLoading = true
+        defer { isLedgerLoading = false }
+        do {
+            var query = [
+                URLQueryItem(name: "period", value: period),
+                URLQueryItem(name: "offset", value: "\(ledgerOffset)"),
+                URLQueryItem(name: "limit", value: "\(pageSize)"),
+                URLQueryItem(name: "tz", value: effectiveTimeZone)
+            ]
+            let q = ledgerQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !q.isEmpty { query.append(URLQueryItem(name: "q", value: q)) }
+            if ledgerFailedOnly { query.append(URLQueryItem(name: "failed", value: "1")) }
+            if ledgerRetriedOnly { query.append(URLQueryItem(name: "retried", value: "1")) }
+            if !ledgerProvider.isEmpty { query.append(URLQueryItem(name: "provider", value: ledgerProvider)) }
+            if !ledgerAgent.isEmpty { query.append(URLQueryItem(name: "agent", value: ledgerAgent)) }
+            if !ledgerPurpose.isEmpty { query.append(URLQueryItem(name: "purpose", value: ledgerPurpose)) }
+            if !ledgerComputer.isEmpty { query.append(URLQueryItem(name: "computer", value: ledgerComputer)) }
+            if !ledgerLabel.isEmpty { query.append(URLQueryItem(name: "label", value: ledgerLabel)) }
+            let response: UsageLedgerDTO = try await client.send(
+                .get("/api/usage/requests", query: query),
+                as: UsageLedgerDTO.self,
+                timeout: 60
+            )
+            self.ledger = response
+            let rows = response.rows ?? []
+            ledgerTotal = response.total ?? ledgerTotal
+            ledgerOffset = (clampedPage - 1) * pageSize + rows.count
+            ledgerHasMore = rows.count >= pageSize && ledgerOffset < ledgerTotal
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
     }
 

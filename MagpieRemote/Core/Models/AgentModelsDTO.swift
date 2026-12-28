@@ -57,11 +57,12 @@ struct AgentLeftOutProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var icon: String?
     var models: [String]
     var unlisted: Bool?
+    var grouped: Bool?
     var by: [String]?
     var via: [String]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, icon, models, unlisted, by, via
+        case id, name, icon, models, unlisted, grouped, by, via
     }
 
     init(
@@ -70,6 +71,7 @@ struct AgentLeftOutProviderDTO: Codable, Sendable, Identifiable, Hashable {
         icon: String? = nil,
         models: [String] = [],
         unlisted: Bool? = nil,
+        grouped: Bool? = nil,
         by: [String]? = nil,
         via: [String] = []
     ) {
@@ -78,6 +80,7 @@ struct AgentLeftOutProviderDTO: Codable, Sendable, Identifiable, Hashable {
         self.icon = icon
         self.models = models
         self.unlisted = unlisted
+        self.grouped = grouped
         self.by = by
         self.via = via
     }
@@ -89,6 +92,7 @@ struct AgentLeftOutProviderDTO: Codable, Sendable, Identifiable, Hashable {
         self.icon = try? c.decodeIfPresent(String.self, forKey: .icon)
         self.models = (try? c.decode([String].self, forKey: .models)) ?? []
         self.unlisted = try? c.decodeIfPresent(Bool.self, forKey: .unlisted)
+        self.grouped = try? c.decodeIfPresent(Bool.self, forKey: .grouped)
         self.by = try? c.decodeIfPresent([String].self, forKey: .by)
         self.via = (try? c.decode([String].self, forKey: .via)) ?? []
     }

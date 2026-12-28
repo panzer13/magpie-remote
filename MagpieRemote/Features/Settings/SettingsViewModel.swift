@@ -108,13 +108,42 @@ final class SettingsViewModel {
 
     /// Codex 提示词建议模型（`POST /api/settings/codex-suggestions`）。
     func setCodexSuggestions(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-suggestions", model: model)
+    }
+
+    /// Codex 会话标题模型（`POST /api/settings/codex-titles`）。
+    func setCodexTitles(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-titles", model: model)
+    }
+
+    /// Codex 会话简介模型（`POST /api/settings/codex-descriptions`）。
+    func setCodexDescriptions(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-descriptions", model: model)
+    }
+
+    /// Codex 输入预测模型（`POST /api/settings/codex-predictions`）。
+    func setCodexPredictions(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-predictions", model: model)
+    }
+
+    /// Codex 记忆/建议小模型替代项（`POST /api/settings/codex-small`）。
+    func setCodexSmallModel(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-small", model: model)
+    }
+
+    /// Codex 自动审查模型（`POST /api/settings/codex-auto-review`）。
+    func setCodexAutoReview(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-auto-review", model: model)
+    }
+
+    private func setCodexSideJob(client: MagpieAPIClient, path: String, model: String) async {
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }
         do {
             struct Body: Encodable { let Model: String }
             let data = try await client.sendData(
-                try Endpoint.post("/api/settings/codex-suggestions", body: Body(Model: model))
+                try Endpoint.post(path, body: Body(Model: model))
             )
             try applySettingsResponse(data)
             MagpieHaptics.success()
@@ -208,7 +237,10 @@ final class SettingsViewModel {
         pushoverUser: String? = nil,
         dingtalkWebhook: String? = nil,
         dingtalkSecret: String? = nil,
-        serverChanKey: String? = nil
+        serverChanKey: String? = nil,
+        ntfyServer: String? = nil,
+        ntfyTopic: String? = nil,
+        ntfyToken: String? = nil
     ) async -> Bool {
         var payload: [String: String] = [:]
         if let telegramToken { payload["telegramToken"] = telegramToken }
@@ -220,6 +252,9 @@ final class SettingsViewModel {
         if let dingtalkWebhook { payload["dingtalkWebhook"] = dingtalkWebhook }
         if let dingtalkSecret { payload["dingtalkSecret"] = dingtalkSecret }
         if let serverChanKey { payload["serverChanKey"] = serverChanKey }
+        if let ntfyServer { payload["ntfyServer"] = ntfyServer }
+        if let ntfyTopic { payload["ntfyTopic"] = ntfyTopic }
+        if let ntfyToken { payload["ntfyToken"] = ntfyToken }
         guard let bodyData = try? JSONSerialization.data(withJSONObject: payload) else {
             errorMessage = String(localized: "请求数据无效")
             return false
@@ -425,6 +460,25 @@ final class SettingsViewModel {
             struct Body: Encodable { let every: Int }
             let data = try await client.sendData(
                 try Endpoint.post("/api/settings/quota-every", body: Body(every: every))
+            )
+            try applySettingsResponse(data)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    /// 设置额度读取时机（`POST /api/settings/quota-reads`；可选单独设置 `claude` 为 `""` 自动 / `"asked"` 仅手动查询）。
+    func setQuotaReads(client: MagpieAPIClient, reads: String? = nil, claude: String? = nil) async -> Bool {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable { let reads: String?; let claude: String? }
+            let data = try await client.sendData(
+                try Endpoint.post("/api/settings/quota-reads", body: Body(reads: reads, claude: claude))
             )
             try applySettingsResponse(data)
             MagpieHaptics.success()
@@ -1283,6 +1337,11 @@ final class SettingsViewModel {
         struct Res: Decodable { let text: String? }
         let res = try? await client.send(Endpoint.post("/api/davsync/setup-text"), as: Res.self)
         return res?.text
+    }
+
+    /// 设置本机在云端保留的用量天数（`POST /api/davsync/usage-days`：`90` / `365` / `-1` 全部，`#8034`）。
+    func setDavSyncUsageDays(client: MagpieAPIClient, days: Int) async -> DavSyncStatusDTO? {
+        await postDavSync(client: client, action: "usage-days", body: ["days": days])
     }
 
     // MARK: - v0.1.6236 → v0.1.6760 新增设置与诊断接口

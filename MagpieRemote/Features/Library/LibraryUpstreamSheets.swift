@@ -126,6 +126,8 @@ struct BiliSettingsViewDTO: Codable, Sendable, Hashable {
     var nudge: Bool?
     var summary: Bool?
     var targets: [String]?
+    var staleTargets: [String]?
+    var droppedTargets: [String]?
     var recipes: [String]?
     var philosophy: String?
     var risk: Bool?
@@ -240,6 +242,7 @@ struct LibrarySecurityScanSheet: View {
 
     @State private var skillSummaries: [String: SkillScanSummaryDTO] = [:]
     @State private var serverSummaries: [String: SkillScanSummaryDTO] = [:]
+    @State private var foundPluginSummaries: [String: SkillScanSummaryDTO] = [:]
     @State private var selectedTarget: ScanTarget?
     @State private var report: SkillScanReportDTO?
     @State private var isLoading = true
@@ -333,7 +336,7 @@ struct LibrarySecurityScanSheet: View {
                                     .foregroundStyle(MagpieTheme.textMuted)
                             }
                         }
-                    } else if skillSummaries.isEmpty && serverSummaries.isEmpty {
+                    } else if skillSummaries.isEmpty && serverSummaries.isEmpty && foundPluginSummaries.isEmpty {
                         Section {
                             HStack(spacing: 10) {
                                 Image(systemName: "checkmark.shield.fill")
@@ -365,6 +368,15 @@ struct LibrarySecurityScanSheet: View {
                                 ForEach(serverSummaries.keys.sorted(), id: \.self) { name in
                                     if let sum = serverSummaries[name] {
                                         summaryRow(kind: "servers", name: name, summary: sum)
+                                    }
+                                }
+                            }
+                        }
+                        if !foundPluginSummaries.isEmpty {
+                            Section(String(localized: "有风险提示的原生插件 (\(foundPluginSummaries.count))")) {
+                                ForEach(foundPluginSummaries.keys.sorted(), id: \.self) { name in
+                                    if let sum = foundPluginSummaries[name] {
+                                        summaryRow(kind: "foundPlugins", name: name, summary: sum)
                                     }
                                 }
                             }
@@ -438,8 +450,10 @@ struct LibrarySecurityScanSheet: View {
         errorMessage = nil
         async let sTask = viewModel.scanSkillsSummary(client: client)
         async let mTask = viewModel.scanServersSummary(client: client)
+        async let pTask = viewModel.scanFoundPlugins(client: client)
         skillSummaries = await sTask
         serverSummaries = await mTask
+        foundPluginSummaries = await pTask
         isLoading = false
     }
 
@@ -449,6 +463,8 @@ struct LibrarySecurityScanSheet: View {
         errorMessage = nil
         if target.kind == "skills" {
             report = await viewModel.scanSkill(client: client, name: target.name)
+        } else if target.kind == "foundPlugins" {
+            report = await viewModel.scanFoundPlugin(client: client, key: target.name)
         } else {
             report = await viewModel.scanServer(client: client, name: target.name)
         }
@@ -777,6 +793,26 @@ struct LibraryBiliSettingsSheet: View {
                     Section {
                         Toggle(String(localized: "启用外部摘要模型"), isOn: $summary)
                             .tint(MagpieTheme.accent)
+                        if let stale = settings.staleTargets, !stale.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(String(localized: "以下摘要模型已不可用：\(stale.joined(separator: "、"))"))
+                                    .font(.caption2)
+                                    .foregroundStyle(summary ? MagpieTheme.red : MagpieTheme.amber)
+                                Button(String(localized: "移除失效模型")) {
+                                    guard let client = app.client else { return }
+                                    isSaving = true
+                                    Task {
+                                        let req = BiliSettingsChangeRequest(summary: true)
+                                        if let updated = await viewModel.saveBiliSettings(client: client, change: req) {
+                                            apply(updated)
+                                        }
+                                        isSaving = false
+                                    }
+                                }
+                                .font(.caption.weight(.semibold))
+                                .disabled(isSaving)
+                            }
+                        }
                         if summary {
                             Picker(String(localized: "摘要模型"), selection: $selectedModel) {
                                 Text(String(localized: "保持原配置")).tag("")
@@ -840,6 +876,19 @@ struct LibraryBiliSettingsSheet: View {
         }
     }
 
+    private func apply(_ v: BiliSettingsViewDTO) {
+        settings = v
+        growthText = (v.growth ?? 0) > 0 ? "\(v.growth ?? 0)" : ""
+        nudge = v.nudge ?? false
+        summary = v.summary ?? false
+        philosophy = v.philosophy ?? ""
+        markers = v.markers ?? true
+        selectedModel = ""
+        if let dropped = v.droppedTargets, !dropped.isEmpty {
+            notice = String(localized: "已移除失效摘要模型：\(dropped.joined(separator: "、"))")
+        }
+    }
+
     private func load() async {
         guard let client = app.client else {
             isLoading = false
@@ -847,13 +896,7 @@ struct LibraryBiliSettingsSheet: View {
         }
         isLoading = true
         if let v = await viewModel.loadBiliSettings(client: client) {
-            settings = v
-            growthText = (v.growth ?? 0) > 0 ? "\(v.growth ?? 0)" : ""
-            nudge = v.nudge ?? false
-            summary = v.summary ?? false
-            philosophy = v.philosophy ?? ""
-            markers = v.markers ?? true
-            selectedModel = ""
+            apply(v)
         }
         isLoading = false
     }
@@ -875,12 +918,14 @@ struct LibraryBiliSettingsSheet: View {
         Task {
             defer { isSaving = false }
             if let updated = await viewModel.saveBiliSettings(client: client, change: req) {
-                settings = updated
-                let reloaded = updated.reloaded ?? 0
-                let running = updated.running ?? 0
-                notice = running > 0
-                    ? String(localized: "已保存并热重载 \(reloaded)/\(running) 个运行中的实例。")
-                    : String(localized: "设置已保存。")
+                apply(updated)
+                if (updated.droppedTargets ?? []).isEmpty {
+                    let reloaded = updated.reloaded ?? 0
+                    let running = updated.running ?? 0
+                    notice = running > 0
+                        ? String(localized: "已保存并热重载 \(reloaded)/\(running) 个运行中的实例。")
+                        : String(localized: "设置已保存。")
+                }
                 MagpieHaptics.success()
             }
         }

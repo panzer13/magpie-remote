@@ -122,6 +122,90 @@ enum WhatsNewCatalog {
     static func allReleases() -> [WhatsNewRelease] {
         [
             WhatsNewRelease(
+                version: "0.7.2",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.2")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.7.2-groups-ruleonly-used",
+                        symbolName: "square.stack.3d.up.badge.a.fill",
+                        accentColor: .indigo,
+                        title: String(localized: "路由组 ruleOnly 保留与占用拒绝路径"),
+                        summary: String(localized: "同步上游 yetone/magpie v0.1.7771–v0.1.7899：支持解码 GroupDTO.ruleOnly 并在成员重排与保存时无损保留；删除占用拒绝同时兼容新版 used 与旧版 why，补齐 UnremovedProviderDTO.used 与设置路径面包屑。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.2-codex-small-video-off",
+                        symbolName: "slider.horizontal.3",
+                        accentColor: .teal,
+                        title: String(localized: "Codex 小模型替代与独立关闭视频生成"),
+                        summary: String(localized: "设置页新增 Codex 小模型替代选择器（POST /api/settings/codex-small），兼容独立关闭视频生成（videoGen = \"off\"）与环境变量监听地址字段（addrEnv）。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.2-davsync-usage-days",
+                        symbolName: "icloud.and.arrow.up.fill",
+                        accentColor: .blue,
+                        title: String(localized: "云端同步用量保留时长"),
+                        summary: String(localized: "云端同步设置新增用量保留时长选择器（POST /api/davsync/usage-days），支持按 90 天、1 年或全部管理本机在云端保留的用量记录。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.2-agents-quotas-xingchi-risk",
+                        symbolName: "shield.lefthalf.filled",
+                        accentColor: .orange,
+                        title: String(localized: "Pi Roam 字段、共享配额与插件风险识别"),
+                        summary: String(localized: "适配 AgentDTO.menuLive 与 FieldDTO.wire；QuotaItemDTO 新增 sharedBalance、maybeShared 与 creditsPool 字段；插件列表新增 Xingchi（星驰）已知包及包名包含 xingchi 的封号风险提示。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
+                version: "0.7.0",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.0")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.7.0-compact-tabbar-search-fix",
+                        symbolName: "rectangle.bottomthird.inset.filled",
+                        accentColor: .blue,
+                        title: String(localized: "修复 iPhone 底部搜索栏与 Tab 栏重叠"),
+                        summary: String(localized: "重构紧凑模式导航壳层，将各页面直接托管在 UITabBarController 内并保留页面实例，解决 Library、Sessions 等根页面搜索栏与浮动 Liquid Glass Tab 栏重叠问题（#9）。"),
+                        platform: .mobile
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.0-groups-sharing-weights",
+                        symbolName: "square.stack.3d.up.badge.a.fill",
+                        accentColor: .indigo,
+                        title: String(localized: "路由组共享管理、占用保护与权重精简"),
+                        summary: String(localized: "支持分享管理令牌、自动接收更新与「用本机覆盖」、删除前占用位置解析（GroupInUse）、空 weights / weightTenths 自动省略及导入变更预览；合并 0.1.7577 备份插件确认流与三态休眠策略。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.0-library-safety-lan-artifacts",
+                        symbolName: "shield.checkered",
+                        accentColor: .green,
+                        title: String(localized: "安装安全警告确认、原生插件扫描与局域网作品"),
+                        summary: String(localized: "市场安装技能或 Claude 插件遇到新安全警告时弹出二次确认（seen 重试）；安全扫描新增原生已安装插件（found-plugins）；Bili 设置支持清理失效摘要模型；Artifacts 支持局域网分享开关与地址复制。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.0-sessions-usage-ledger",
+                        symbolName: "tag.fill",
+                        accentColor: .teal,
+                        title: String(localized: "会话标签、账本筛选分页与额度设置升级"),
+                        summary: String(localized: "会话管理支持新建与切换跨电脑同步标签并停止请求无效 effort 分段；用量账本支持按电脑（remotes）与标签筛选及任意页跳转；设置新增 Claude 额度读取时机、额度卡片列数、签到失败通知与「使用积分」显隐选项。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.0-providers-gateway-routing-sync",
+                        symbolName: "point.3.connected.trianglepath.dotted",
+                        accentColor: .purple,
+                        title: String(localized: "提供商三态展示、Gateway 用量键与并发状态"),
+                        summary: String(localized: "提供商支持「全部模型 / 隐藏已在组内的 / 仅通过路由组」三态展示；Gateway 密钥新增用量分享权限（USAGE）；路由候选展示并发已满与预计释放及 Persistent 标记；云同步新增脱敏会话标题与 Artifacts 同步开关。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
                 version: "0.6.0",
                 releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.6.0")!,
                 features: [

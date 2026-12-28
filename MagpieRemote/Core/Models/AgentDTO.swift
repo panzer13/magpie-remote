@@ -20,6 +20,8 @@ struct AgentDTO: Codable, Sendable, Identifiable, Hashable {
     var stale: Int?
     /// 其菜单由这里挑选的模型组成（无单一启动模型）。
     var menu: Bool?
+    /// 模型菜单变更可实时生效，无需重启 Agent（如 Pi Roam）。
+    var menuLive: Bool?
     var cliMissing: Bool?
     var command: String?
     var launch: String?

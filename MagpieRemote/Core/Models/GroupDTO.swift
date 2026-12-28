@@ -64,6 +64,8 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
     var firstToken: Int?
     var patience: Int?
     var off: [String]?
+    /// 仅在匹配规则指名时才承接请求的成员模型 ID（`#2101` `provider.Group.RuleOnly`）。
+    var ruleOnly: [String]?
     var disabled: Bool?
     var keys: [String]?
     var accounts: [String]?
@@ -75,6 +77,7 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
     var standard: [String]?
     var noReroute: Bool?
     var weights: [String: Int]?
+    var weightTenths: [String: Int]?
     var effortMaps: [String: [String: String]]?
     var family: String?
     var redact: String?
@@ -99,7 +102,7 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
         case id, ref, name, listedAs, note, members, former, match, matched, placed
         case routing, affinity, classifier, classifierMore, intentSure, classifyPrompt, classifyImage
         case effort, template, rules, pick, review, unlists, sink, noSink, firstToken, patience
-        case off, disabled, keys, accounts, compact, levels, fast, ultra, speed, standard, noReroute, weights, effortMaps
+        case off, ruleOnly, disabled, keys, accounts, compact, levels, fast, ultra, speed, standard, noReroute, weights, weightTenths, effortMaps
         case family, redact, seen, auto, hidden, ready, holds, offers, shared, picked, decides
         case memberInfo, patterns, routedAt, context, classifierFailed, deciding, corrections
     }
@@ -135,6 +138,7 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
         self.firstToken = try? c.decodeIfPresent(Int.self, forKey: .firstToken)
         self.patience = try? c.decodeIfPresent(Int.self, forKey: .patience)
         self.off = try? c.decodeIfPresent([String].self, forKey: .off)
+        self.ruleOnly = try? c.decodeIfPresent([String].self, forKey: .ruleOnly)
         self.disabled = try? c.decodeIfPresent(Bool.self, forKey: .disabled)
         self.keys = try? c.decodeIfPresent([String].self, forKey: .keys)
         self.accounts = try? c.decodeIfPresent([String].self, forKey: .accounts)
@@ -146,6 +150,7 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
         self.standard = try? c.decodeIfPresent([String].self, forKey: .standard)
         self.noReroute = try? c.decodeIfPresent(Bool.self, forKey: .noReroute)
         self.weights = try? c.decodeIfPresent([String: Int].self, forKey: .weights)
+        self.weightTenths = try? c.decodeIfPresent([String: Int].self, forKey: .weightTenths)
         self.effortMaps = try? c.decodeIfPresent([String: [String: String]].self, forKey: .effortMaps)
         self.family = try? c.decodeIfPresent(String.self, forKey: .family)
         self.redact = try? c.decodeIfPresent(String.self, forKey: .redact)
@@ -433,6 +438,66 @@ struct GroupsResponseDTO: Codable, Sendable {
     var from: [String: GroupShareFromDTO]?
     var shared: String?
     var imported: GroupImportedDTO?
+    var status: GroupShareStatusDTO?
+    var updates: [String: GroupShareUpdateDTO]?
+    var token: String?
+}
+
+struct GroupShareStatusDTO: Codable, Sendable, Hashable {
+    var newer: Int?
+    var gone: Bool?
+}
+
+struct GroupShareUpdateDTO: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var version: Int
+    var title: String?
+    var own: Bool?
+}
+
+/// 路由组被设置项占用拒绝删除时的结构化描述（`#11568` `provider.GroupInUse`）。
+struct GroupInUseDTO: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var places: [GroupInUsePlaceDTO]
+
+    static func parse(fromWhyJSON why: String) -> [GroupInUseDTO]? {
+        guard why.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("["),
+              let data = why.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode([GroupInUseDTO].self, from: data)
+    }
+
+    static func formattedSummary(from items: [GroupInUseDTO]) -> String {
+        items.map { item in
+            let list = item.places.map(\.displayText).joined(separator: "、")
+            return String(localized: "「\(item.name)」正在被 \(list) 使用，请先切换那里的模型。")
+        }.joined(separator: "\n")
+    }
+}
+
+struct GroupInUsePlaceDTO: Codable, Sendable, Hashable {
+    var agent: String?
+    var label: String
+    /// 该设置所在的页面路径（`#11601` `provider.JobPick.In`，如 `["Settings", "Models"]`）。
+    var inPath: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case agent, label
+        case inPath = "in"
+    }
+
+    var displayText: String {
+        let name: String
+        if let agent, !agent.isEmpty {
+            name = "\(agent) \(label)"
+        } else {
+            name = label
+        }
+        if let inPath, !inPath.isEmpty {
+            return (inPath + [name]).joined(separator: " › ")
+        }
+        return name
+    }
 }
 
 struct GroupShareMetaDTO: Codable, Sendable, Hashable {
@@ -456,9 +521,11 @@ struct GroupShareMineDTO: Codable, Sendable, Identifiable, Hashable {
     var isPublic: Bool?
     var version: Int?
     var at: String?
+    var auto: Bool?
+    var opens: GroupShareMetaDTO?
 
     enum CodingKeys: String, CodingKey {
-        case id, url, title, description, author, version, at
+        case id, url, title, description, author, version, at, auto, opens
         case isPublic = "public"
     }
 }
@@ -472,10 +539,12 @@ struct GroupShareFromDTO: Codable, Sendable, Identifiable, Hashable {
 }
 
 struct GroupSharePreviewDTO: Codable, Sendable, Hashable {
-    var text: String
+    var text: String?
+    var manage: Bool?
     var source: GroupSharePageDTO?
     var plan: GroupImportPlanDTO
     var into: String?
+    var shared: JSONValue?
 }
 
 struct GroupSharePageDTO: Codable, Sendable, Identifiable, Hashable {
@@ -495,12 +564,23 @@ struct GroupSharePageDTO: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
+struct GroupImportPlanModelDTO: Codable, Sendable, Identifiable, Hashable {
+    var shared: String
+    var served: Bool?
+
+    var id: String { shared }
+}
+
 struct GroupImportPlanDTO: Codable, Sendable, Hashable {
     var name: String
     var note: String?
     var routing: String?
     var match: [String]?
     var members: [GroupImportPlanMemberDTO]
+    var models: [GroupImportPlanModelDTO]?
+    var unnamed: Int?
+    var serves: Int?
+    var of: Int?
     var rules: Int?
     var dropped: Int?
     var classifier: String?
@@ -508,11 +588,13 @@ struct GroupImportPlanDTO: Codable, Sendable, Hashable {
     var classifierPicked: Bool?
     var asks: Bool?
     var replaces: String?
+    var was: GroupDTO?
+    var to: GroupDTO?
     var empty: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case name, note, routing, match, members, rules, dropped, classifier
-        case classifierShared, classifierPicked, asks, replaces, empty
+        case name, note, routing, match, members, models, unnamed, serves, of, rules, dropped, classifier
+        case classifierShared, classifierPicked, asks, replaces, was, to, empty
     }
 
     init(from decoder: Decoder) throws {
@@ -522,6 +604,10 @@ struct GroupImportPlanDTO: Codable, Sendable, Hashable {
         self.routing = try? c.decodeIfPresent(String.self, forKey: .routing)
         self.match = try? c.decodeIfPresent([String].self, forKey: .match)
         self.members = (try? c.decode([GroupImportPlanMemberDTO].self, forKey: .members)) ?? []
+        self.models = try? c.decodeIfPresent([GroupImportPlanModelDTO].self, forKey: .models)
+        self.unnamed = try? c.decodeIfPresent(Int.self, forKey: .unnamed)
+        self.serves = try? c.decodeIfPresent(Int.self, forKey: .serves)
+        self.of = try? c.decodeIfPresent(Int.self, forKey: .of)
         self.rules = try? c.decodeIfPresent(Int.self, forKey: .rules)
         self.dropped = try? c.decodeIfPresent(Int.self, forKey: .dropped)
         self.classifier = try? c.decodeIfPresent(String.self, forKey: .classifier)
@@ -529,6 +615,8 @@ struct GroupImportPlanDTO: Codable, Sendable, Hashable {
         self.classifierPicked = try? c.decodeIfPresent(Bool.self, forKey: .classifierPicked)
         self.asks = try? c.decodeIfPresent(Bool.self, forKey: .asks)
         self.replaces = try? c.decodeIfPresent(String.self, forKey: .replaces)
+        self.was = try? c.decodeIfPresent(GroupDTO.self, forKey: .was)
+        self.to = try? c.decodeIfPresent(GroupDTO.self, forKey: .to)
         self.empty = try? c.decodeIfPresent(Bool.self, forKey: .empty)
     }
 }
@@ -581,6 +669,7 @@ struct GroupSaveRequest: Encodable, Sendable {
     var firstToken: Int? = nil
     var patience: Int? = nil
     var off: [String]? = nil
+    var ruleOnly: [String]? = nil
     var pick: String? = nil
     var review: String? = nil
     var intentSure: Double? = nil
@@ -594,6 +683,7 @@ struct GroupSaveRequest: Encodable, Sendable {
     var standard: [String]? = nil
     var noReroute: Bool? = nil
     var weights: [String: Int]? = nil
+    var weightTenths: [String: Int]? = nil
     var effortMaps: [String: [String: String]]? = nil
     var family: String? = nil
     var redact: String? = nil
@@ -631,6 +721,7 @@ struct GroupSaveRequest: Encodable, Sendable {
             firstToken: group.firstToken,
             patience: group.patience,
             off: group.off?.filter { memberSet.contains($0) },
+            ruleOnly: group.ruleOnly?.filter { memberSet.contains($0) },
             pick: group.pick.flatMap { memberSet.contains($0) ? $0 : nil },
             review: group.review.flatMap { orderedMembers.count > 1 && memberSet.contains($0) ? $0 : nil },
             intentSure: group.intentSure,
@@ -643,7 +734,8 @@ struct GroupSaveRequest: Encodable, Sendable {
             speed: group.speed,
             standard: group.standard?.filter { memberSet.contains($0) },
             noReroute: group.affinity == "strict" ? group.noReroute : nil,
-            weights: group.weights?.filter { memberSet.contains($0.key) && $0.value > 1 },
+            weights: Self.nonEmptyMap(group.weights?.filter { memberSet.contains($0.key) && $0.value > 1 }),
+            weightTenths: Self.nonEmptyMap(group.weightTenths?.filter { memberSet.contains($0.key) && $0.value > 0 && $0.value != 10 }),
             effortMaps: group.effortMaps?.filter { memberSet.contains($0.key) && !$0.value.isEmpty },
             family: group.family,
             redact: group.redact,
@@ -685,6 +777,7 @@ struct GroupSaveRequest: Encodable, Sendable {
             firstToken: editing?.firstToken,
             patience: editing?.patience,
             off: editing?.off?.filter { memberSet.contains($0) },
+            ruleOnly: editing?.ruleOnly?.filter { memberSet.contains($0) },
             pick: editing?.pick.flatMap { memberSet.contains($0) ? $0 : nil },
             review: editing?.review.flatMap { draft.members.count > 1 && memberSet.contains($0) ? $0 : nil },
             intentSure: editing?.intentSure,
@@ -697,7 +790,8 @@ struct GroupSaveRequest: Encodable, Sendable {
             speed: draft.speed.isEmpty ? nil : draft.speed,
             standard: draft.standard?.filter { memberSet.contains($0) },
             noReroute: draft.affinity == "strict" && draft.noReroute ? true : nil,
-            weights: editing?.weights?.filter { memberSet.contains($0.key) && $0.value > 1 },
+            weights: Self.nonEmptyMap(editing?.weights?.filter { memberSet.contains($0.key) && $0.value > 1 }),
+            weightTenths: Self.nonEmptyMap(editing?.weightTenths?.filter { memberSet.contains($0.key) && $0.value > 0 && $0.value != 10 }),
             effortMaps: editing?.effortMaps?.filter { memberSet.contains($0.key) && !$0.value.isEmpty },
             family: editing?.family,
             redact: editing?.redact,
@@ -742,7 +836,8 @@ struct GroupSaveRequest: Encodable, Sendable {
         try c.encodeIfPresent(speed, forKey: .speed)
         try c.encodeIfPresent(standard, forKey: .standard)
         try c.encodeIfPresent(noReroute, forKey: .noReroute)
-        try c.encodeIfPresent(weights, forKey: .weights)
+        try c.encodeIfPresent(Self.nonEmptyMap(weights), forKey: .weights)
+        try c.encodeIfPresent(Self.nonEmptyMap(weightTenths), forKey: .weightTenths)
         try c.encodeIfPresent(effortMaps, forKey: .effortMaps)
         try c.encodeIfPresent(family, forKey: .family)
         try c.encodeIfPresent(redact, forKey: .redact)
@@ -750,12 +845,17 @@ struct GroupSaveRequest: Encodable, Sendable {
         try c.encodeIfPresent(template, forKey: .template)
     }
 
+    private static func nonEmptyMap(_ map: [String: Int]?) -> [String: Int]? {
+        guard let map, !map.isEmpty else { return nil }
+        return map
+    }
+
     enum CodingKeys: String, CodingKey {
         case id, name, listedAs, members, routing, affinity, unlists, sink, keys, accounts
         case classifier, classifierMore, classifyPrompt, rules, from
         case note, match, placed, noSink, firstToken, patience, off, pick, review
         case intentSure, effort, context, compact, levels, fast, ultra, speed, standard, noReroute
-        case weights, effortMaps, family, redact, former, template
+        case weights, weightTenths, effortMaps, family, redact, former, template
     }
 }
 

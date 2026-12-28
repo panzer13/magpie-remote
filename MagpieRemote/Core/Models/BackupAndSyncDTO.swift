@@ -113,10 +113,17 @@ struct DavSyncStatusDTO: Codable, Sendable, Hashable {
     var settings: Bool?
     var profiles: Bool?
     var usage: Bool?
+    var sessionTitles: Bool?
+    var titlesLeft: String?
+    var artifacts: Bool?
+    var artifactsSaid: DavSyncArtifactsSaidDTO?
     var signIns: Bool?
+    var pluginsStay: [String]?
     var agentFiles: Bool?
     var auto: Int?
     var followServer: Bool?
+    /// 本机在云端保留的用量天数（`90` / `365` / `-1` 表示全部，`#8034`）。
+    var usageDays: Int?
     var last: String?
     var error: String?
     var notice: DavSyncNoticeDTO?
@@ -126,7 +133,8 @@ struct DavSyncStatusDTO: Codable, Sendable, Hashable {
     enum CodingKeys: String, CodingKey {
         case on, kind, url, user, passwordSet, passphraseSet, endpoint, region, pathStyle, userAgent, branch
         case container, accountKey, keys, agents, library, skills, mcp, memory, providers, settings
-        case profiles, usage, signIns, agentFiles, auto, followServer, last, error, notice, undo, applied
+        case profiles, usage, sessionTitles, titlesLeft, artifacts, artifactsSaid, signIns, pluginsStay
+        case agentFiles, auto, followServer, usageDays, last, error, notice, undo, applied
     }
 
     init(from decoder: Decoder) throws {
@@ -154,10 +162,16 @@ struct DavSyncStatusDTO: Codable, Sendable, Hashable {
         self.settings = try? c.decodeIfPresent(Bool.self, forKey: .settings)
         self.profiles = try? c.decodeIfPresent(Bool.self, forKey: .profiles)
         self.usage = try? c.decodeIfPresent(Bool.self, forKey: .usage)
+        self.sessionTitles = try? c.decodeIfPresent(Bool.self, forKey: .sessionTitles)
+        self.titlesLeft = try? c.decodeIfPresent(String.self, forKey: .titlesLeft)
+        self.artifacts = try? c.decodeIfPresent(Bool.self, forKey: .artifacts)
+        self.artifactsSaid = try? c.decodeIfPresent(DavSyncArtifactsSaidDTO.self, forKey: .artifactsSaid)
         self.signIns = try? c.decodeIfPresent(Bool.self, forKey: .signIns)
+        self.pluginsStay = try? c.decodeIfPresent([String].self, forKey: .pluginsStay)
         self.agentFiles = try? c.decodeIfPresent(Bool.self, forKey: .agentFiles)
         self.auto = try? c.decodeIfPresent(Int.self, forKey: .auto)
         self.followServer = try? c.decodeIfPresent(Bool.self, forKey: .followServer)
+        self.usageDays = try? c.decodeIfPresent(Int.self, forKey: .usageDays)
         self.last = try? c.decodeIfPresent(String.self, forKey: .last)
         self.error = try? c.decodeIfPresent(String.self, forKey: .error)
         self.notice = try? c.decodeIfPresent(DavSyncNoticeDTO.self, forKey: .notice)
@@ -210,6 +224,18 @@ struct DavSyncNoticeDTO: Codable, Sendable, Hashable {
         }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
+}
+
+struct DavSyncPageFailedDTO: Codable, Sendable, Hashable {
+    var title: String?
+    var why: String?
+}
+
+struct DavSyncArtifactsSaidDTO: Codable, Sendable, Hashable {
+    var tooBig: [String]?
+    var left: Int?
+    var failed: [DavSyncPageFailedDTO]?
+    var error: String?
 }
 
 struct DavSyncAppliedDTO: Codable, Sendable, Hashable {

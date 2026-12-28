@@ -270,6 +270,10 @@ final class GroupsViewModel {
         await perform(client: client, path: "/api/groups/delete", body: GroupActionBody(id: id))
     }
 
+    func deleteMultiple(client: MagpieAPIClient, ids: [String]) async -> Bool {
+        await perform(client: client, path: "/api/groups/delete", body: GroupActionBody(ids: ids))
+    }
+
     func copy(client: MagpieAPIClient, id: String, name: String) async -> Bool {
         await perform(client: client, path: "/api/groups/copy", body: GroupActionBody(id: id, name: name))
     }
@@ -387,14 +391,19 @@ final class GroupsViewModel {
         }
     }
 
-    /// 发布或更新分享链接到 usemagpie.ai（`POST /api/groups/publish`）。
-    func publishGroup(client: MagpieAPIClient, id: String, meta: GroupShareMetaDTO) async -> GroupShareMineDTO? {
+    /// 发布或更新分享链接到 usemagpie.ai（`POST /api/groups/publish`），可选 `over` 指定覆盖版本。
+    func publishGroup(
+        client: MagpieAPIClient,
+        id: String,
+        meta: GroupShareMetaDTO,
+        over: Int? = nil
+    ) async -> GroupShareMineDTO? {
         isOperating = true
         errorMessage = nil
         defer { isOperating = false }
         do {
             let res: GroupsResponseDTO = try await client.send(
-                .post("/api/groups/publish", body: GroupActionBody(id: id, meta: meta)),
+                .post("/api/groups/publish", body: GroupActionBody(id: id, meta: meta, over: over)),
                 as: GroupsResponseDTO.self,
                 timeout: 30
             )
@@ -410,6 +419,75 @@ final class GroupsViewModel {
     /// 撤下已分享的路由组链接（`POST /api/groups/unpublish`）。
     func unpublishGroup(client: MagpieAPIClient, id: String) async -> Bool {
         await perform(client: client, path: "/api/groups/unpublish", body: GroupActionBody(id: id))
+    }
+
+    /// 获取分享组的跨机管理令牌（`POST /api/groups/token`）。
+    func fetchShareToken(client: MagpieAPIClient, id: String) async -> String? {
+        struct TokenResponse: Decodable { let token: String }
+        do {
+            let res = try await client.send(.post("/api/groups/token", body: GroupActionBody(id: id)), as: TokenResponse.self)
+            return res.token
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    /// 检查已分享路由组是否在其他电脑被更新或撤下（`POST /api/groups/status`）。
+    func checkShareStatus(client: MagpieAPIClient, id: String) async -> GroupShareStatusDTO? {
+        struct StatusResponse: Decodable {
+            let status: GroupShareStatusDTO
+            let groups: GroupsResponseDTO?
+        }
+        do {
+            let res = try await client.send(.post("/api/groups/status", body: GroupActionBody(id: id)), as: StatusResponse.self)
+            if let groups = res.groups {
+                apply(groups)
+            }
+            return res.status
+        } catch {
+            return nil
+        }
+    }
+
+    /// 设置是否自动接收来自其他电脑的共享路由组新版本（`POST /api/groups/auto`）。
+    func setShareAuto(client: MagpieAPIClient, id: String, on: Bool) async -> Bool {
+        await perform(client: client, path: "/api/groups/auto", body: GroupActionBody(id: id, on: on))
+    }
+
+    /// 使用管理令牌纳管已分享路由组（`POST /api/groups/manage`）。
+    func manageSharedGroup(
+        client: MagpieAPIClient,
+        text: String,
+        into: String? = nil,
+        use: [String: String]? = nil
+    ) async -> Bool {
+        await perform(client: client, path: "/api/groups/manage", body: GroupActionBody(text: text, into: into, use: use))
+    }
+
+    /// 拉取所有订阅/共享路由组的待更新列表（`POST /api/groups/updates`）。
+    var shareUpdates: [String: GroupShareUpdateDTO] = [:]
+
+    func fetchShareUpdates(client: MagpieAPIClient) async {
+        struct UpdatesResponse: Decodable {
+            let updates: [String: GroupShareUpdateDTO]?
+            let groups: GroupsResponseDTO?
+        }
+        if let res = try? await client.send(.post("/api/groups/updates", body: GroupActionBody()), as: UpdatesResponse.self) {
+            shareUpdates = res.updates ?? [:]
+            if let groups = res.groups {
+                apply(groups)
+            }
+        }
+    }
+
+    /// 忽略某个共享路由组的当前更新版本（`POST /api/groups/passover`）。
+    func passOverShareUpdate(client: MagpieAPIClient, id: String, version: Int) async -> Bool {
+        let ok = await perform(client: client, path: "/api/groups/passover", body: GroupActionBody(id: id, version: version))
+        if ok {
+            shareUpdates.removeValue(forKey: id)
+        }
+        return ok
     }
 
     private struct GroupActionBody: Encodable {
@@ -431,6 +509,7 @@ final class GroupsViewModel {
         var use: [String: String]? = nil
         var version: Int? = nil
         var ids: [String]? = nil
+        var over: Int? = nil
     }
 
     private func perform<Body: Encodable>(client: MagpieAPIClient, path: String, body: Body) async -> Bool {
@@ -447,9 +526,17 @@ final class GroupsViewModel {
             MagpieHaptics.success()
             return true
         } catch {
-            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            errorMessage = Self.friendlyError(error)
             return false
         }
+    }
+
+    static func friendlyError(_ error: Error) -> String {
+        if case let APIError.http(_, message) = error,
+           let items = GroupInUseDTO.parse(fromWhyJSON: message), !items.isEmpty {
+            return GroupInUseDTO.formattedSummary(from: items)
+        }
+        return (error as? APIError)?.errorDescription ?? error.localizedDescription
     }
 
     func group(ref: String) -> GroupDTO? {

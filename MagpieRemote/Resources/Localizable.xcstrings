@@ -150077,6 +150077,326 @@
           }
         }
       }
+    },
+    "Codex 小模型替代与独立关闭视频生成": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex-Kleinmodell-Ersatz & Video separat aus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex small-model stand-in & standalone video off"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 小型モデル代替と動画生成の個別オフ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 소형 모델 대체 및 동영상 생성 개별 끄기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 小模型替代与独立关闭视频生成"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 小模型替代與獨立關閉影片生成"
+          }
+        }
+      }
+    },
+    "Pi Roam 字段、共享配额与插件风险识别": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pi-Roam-Felder, geteilte Kontingente & Plugin-Risiko"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pi Roam fields, shared quotas & plugin risk"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pi Roam 項目・共有クォータ・プラグイン危険検出"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pi Roam 필드, 공유 할당량 및 플러그인 위험 감지"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pi Roam 字段、共享配额与插件风险识别"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pi Roam 欄位、共享配額與外掛風險識別"
+          }
+        }
+      }
+    },
+    "云端同步用量保留时长": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzungsaufbewahrung bei Cloud-Sync"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud sync usage retention"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウド同期の使用量保持期間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 동기화 사용량 보관 기간"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端同步用量保留时长"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雲端同步用量保留時長"
+          }
+        }
+      }
+    },
+    "云端同步设置新增用量保留时长选择器（POST /api/davsync/usage-days），支持按 90 天、1 年或全部管理本机在云端保留的用量记录。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fügt in den Cloud-Sync-Einstellungen eine Auswahl für die Aufbewahrungsdauer (POST /api/davsync/usage-days) hinzu: 90 Tage, 1 Jahr oder alle."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds a usage retention picker (POST /api/davsync/usage-days) in Cloud Sync settings to keep 90 days, 1 year, or all usage records in the cloud."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウド同期設定に使用量保持期間ピッカー（POST /api/davsync/usage-days）を追加し、90 日・1 年・すべてから選択できるようになりました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 동기화 설정에 사용량 보관 기간 선택기(POST /api/davsync/usage-days)를 추가하여 90일, 1년 또는 전체로 관리할 수 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端同步设置新增用量保留时长选择器（POST /api/davsync/usage-days），支持按 90 天、1 年或全部管理本机在云端保留的用量记录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雲端同步設定新增用量保留時長選擇器（POST /api/davsync/usage-days），支援依 90 天、1 年或全部管理本機在雲端保留的用量紀錄。"
+          }
+        }
+      }
+    },
+    "同步上游 yetone/magpie v0.1.7771–v0.1.7899：支持解码 GroupDTO.ruleOnly 并在成员重排与保存时无损保留；删除占用拒绝同时兼容新版 used 与旧版 why，补齐 UnremovedProviderDTO.used 与设置路径面包屑。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit yetone/magpie v0.1.7771–v0.1.7899 synchronisiert: GroupDTO.ruleOnly wird dekodiert und beim Umsortieren sowie Speichern erhalten; Löschkonflikte unterstützen used und das ältere why samt UnremovedProviderDTO.used und Einstellungspfaden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synced with yetone/magpie v0.1.7771–v0.1.7899: decodes GroupDTO.ruleOnly and preserves it across reordering and saves; supports both used and legacy why in-use refusal envelopes, UnremovedProviderDTO.used, and settings breadcrumb paths."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yetone/magpie v0.1.7771–v0.1.7899 に同期：GroupDTO.ruleOnly をデコードして並べ替えや保存時に維持し、削除時の使用中拒否は新 used と旧 why の両方に対応、UnremovedProviderDTO.used と設定パス階層を追加しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yetone/magpie v0.1.7771–v0.1.7899 동기화: GroupDTO.ruleOnly를 디코딩하여 재정렬 및 저장 시 보존하고, 삭제 시 사용 중 거부는 새 used와 기존 why를 모두 지원하며 UnremovedProviderDTO.used와 설정 경로 브레드크럼을 추가했습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步上游 yetone/magpie v0.1.7771–v0.1.7899：支持解码 GroupDTO.ruleOnly 并在成员重排与保存时无损保留；删除占用拒绝同时兼容新版 used 与旧版 why，补齐 UnremovedProviderDTO.used 与设置路径面包屑。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步上游 yetone/magpie v0.1.7771–v0.1.7899：支援解碼 GroupDTO.ruleOnly 並在成員重排與儲存時無損保留；刪除佔用拒絕同時相容新版 used 與舊版 why，補齊 UnremovedProviderDTO.used 與設定路徑麵包屑。"
+          }
+        }
+      }
+    },
+    "设置页新增 Codex 小模型替代选择器（POST /api/settings/codex-small），兼容独立关闭视频生成（videoGen = \"off\"）与环境变量监听地址字段（addrEnv）。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fügt in den Einstellungen die Auswahl für den Codex-Kleinmodell-Ersatz (POST /api/settings/codex-small) hinzu und unterstützt videoGen = \"off\" sowie das Feld addrEnv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds a Codex small-model stand-in picker (POST /api/settings/codex-small) in Settings, alongside standalone videoGen = \"off\" decoding and the addrEnv field."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定に Codex 小型モデル代替ピッカー（POST /api/settings/codex-small）を追加し、videoGen = \"off\" のデコードと addrEnv フィールドに対応しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정에 Codex 소형 모델 대체 선택기(POST /api/settings/codex-small)를 추가하고, videoGen = \"off\" 디코딩 및 addrEnv 필드를 지원합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置页新增 Codex 小模型替代选择器（POST /api/settings/codex-small），兼容独立关闭视频生成（videoGen = \"off\"）与环境变量监听地址字段（addrEnv）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定頁新增 Codex 小模型替代選擇器（POST /api/settings/codex-small），相容獨立關閉影片生成（videoGen = \"off\"）與環境變數監聽位址欄位（addrEnv）。"
+          }
+        }
+      }
+    },
+    "适配 AgentDTO.menuLive 与 FieldDTO.wire；QuotaItemDTO 新增 sharedBalance、maybeShared 与 creditsPool 字段；插件列表新增 Xingchi（星驰）已知包及包名包含 xingchi 的封号风险提示。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterstützt AgentDTO.menuLive und FieldDTO.wire, ergänzt sharedBalance, maybeShared und creditsPool in QuotaItemDTO und markiert bekannte Xingchi-Pakete sowie Paketnamen mit xingchi als Sperrrisiko."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supports AgentDTO.menuLive and FieldDTO.wire; adds sharedBalance, maybeShared, and creditsPool to QuotaItemDTO; flags Xingchi known packages and package names containing xingchi as ban-risk plugins."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AgentDTO.menuLive と FieldDTO.wire に対応し、QuotaItemDTO に sharedBalance・maybeShared・creditsPool を追加。プラグイン一覧で Xingchi 既知パッケージおよび xingchi を含むパッケージ名の BAN リスクを警告します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AgentDTO.menuLive 및 FieldDTO.wire를 지원하고, QuotaItemDTO에 sharedBalance, maybeShared, creditsPool을 추가했습니다. 플러그인 목록에서 Xingchi 알려진 패키지 및 이름에 xingchi가 포함된 패키지의 계정 정지 위험을 표시합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适配 AgentDTO.menuLive 与 FieldDTO.wire；QuotaItemDTO 新增 sharedBalance、maybeShared 与 creditsPool 字段；插件列表新增 Xingchi（星驰）已知包及包名包含 xingchi 的封号风险提示。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適配 AgentDTO.menuLive 與 FieldDTO.wire；QuotaItemDTO 新增 sharedBalance、maybeShared 與 creditsPool 欄位；外掛清單新增 Xingchi（星馳）已知套件及套件名稱包含 xingchi 的封號風險提示。"
+          }
+        }
+      }
+    },
+    "路由组 ruleOnly 保留与占用拒绝路径": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppen-ruleOnly-Erhalt & Belegungspfade"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group ruleOnly preservation & in-use refusal paths"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループ ruleOnly 保持と使用中エラーのパス表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그룹 ruleOnly 유지 및 사용 중 오류 경로"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路由组 ruleOnly 保留与占用拒绝路径"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路由組 ruleOnly 保留與佔用拒絕路徑"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -82,6 +82,7 @@ struct ProviderDetailView: View {
 
     // 官方编辑器的高级字段
     @State private var unlistedDraft = false
+    @State private var hideGroupedDraft = false
     @State private var noModelsDraft = false
     @State private var bestInFamilyDraft = false
     @State private var listOffDraft = false
@@ -1987,13 +1988,36 @@ struct ProviderDetailView: View {
     private func behaviorSection(_ provider: ProviderDTO) -> some View {
         editorSection(String(localized: "模型行为"), icon: "slider.horizontal.below.rectangle", tint: MagpieTheme.purple) {
             VStack(spacing: 0) {
-                toggleRow(
-                    String(localized: "仅通过路由组使用"),
-                    subtitle: String(localized: "模型不直接出现在 Agent 的模型列表里，只经路由组调用"),
-                    icon: "square.3.layers.3d",
-                    tint: MagpieTheme.cyan,
-                    isOn: $unlistedDraft
-                )
+                HStack(spacing: 10) {
+                    Image(systemName: "square.3.layers.3d")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(MagpieTheme.cyan)
+                        .frame(width: 24)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(localized: "Agent 列表展示"))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(MagpieTheme.textPrimary)
+                        Text(String(localized: "控制模型是否直接显示在 Agent 的模型列表里"))
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    }
+                    Spacer()
+                    Picker(String(localized: "Agent 列表展示"), selection: Binding(
+                        get: { unlistedDraft ? 2 : (hideGroupedDraft ? 1 : 0) },
+                        set: { mode in
+                            unlistedDraft = mode == 2
+                            hideGroupedDraft = mode == 1
+                        }
+                    )) {
+                        Text(String(localized: "全部模型")).tag(0)
+                        Text(String(localized: "隐藏已在组内的")).tag(1)
+                        Text(String(localized: "仅通过路由组")).tag(2)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
 
                 rowDivider
 
@@ -3336,6 +3360,7 @@ struct ProviderDetailView: View {
         maxRPMDraft = p.maxRPM ?? 0
 
         unlistedDraft = p.unlisted ?? false
+        hideGroupedDraft = p.hideGrouped ?? false
         noModelsDraft = p.noModels ?? false
         bestInFamilyDraft = p.bestInFamily ?? false
         listOffDraft = p.listOff ?? false
@@ -3559,6 +3584,7 @@ struct ProviderDetailView: View {
             connectAgents: provider.connectAgents != nil ? connectAgentsDraft : nil,
             from: nil,
             unlisted: unlistedDraft,
+            hideGrouped: unlistedDraft ? false : hideGroupedDraft,
             noModels: noModelsDraft,
             bestInFamily: bestInFamilyDraft,
             listOff: listOffDraft,

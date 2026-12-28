@@ -278,7 +278,10 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     // 官方编辑器的高级字段
     var fallback: [String]?
     var unlisted: Bool?
+    var hideGrouped: Bool?
+    var leftTo: [String: [String]]?
     var noModels: Bool?
+    var persists: Bool?
     var bestInFamily: Bool?
     var listOff: Bool?
     var headers: [String: String]?
@@ -749,6 +752,8 @@ struct WithdrawnPluginDTO: Codable, Sendable, Identifiable, Hashable {
 struct UnremovedProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var id: String
     var error: String?
+    /// 当因被设置项引用而拒绝删除时返回的结构化占用位置（`#11601`）。
+    var used: [GroupInUseDTO]?
 }
 
 /// 预设 Provider 模板
@@ -1309,6 +1314,7 @@ struct ProviderSaveRequest: Encodable, Sendable {
     var from: String? = nil
     // 官方编辑器的高级字段
     var unlisted: Bool? = nil
+    var hideGrouped: Bool? = nil
     var noModels: Bool? = nil
     var bestInFamily: Bool? = nil
     var listOff: Bool? = nil
@@ -1375,7 +1381,7 @@ struct ProviderSaveRequest: Encodable, Sendable {
         case searches, unredacted, models, proxy, routing, affinity, sink
         case useFirst, noStandIn, maxConcurrency, queueLimit, queueWait, noQueue, imageSide, maxRPM
         case priceRate, topUpRate, connectAgents, reportAgents, from
-        case unlisted, noModels, bestInFamily, listOff
+        case unlisted, hideGrouped, noModels, bestInFamily, listOff
         case headers, extraBody, replyHeaders, passHeaders
         case insecureTLS, http1, socket, limitRestOff, rateRestOff, limitRestCap, retryInPlaceOff, retryCount, retryCodes, passCodes
         case passUserAgent, authHeader, nativeCompaction, passErrors
@@ -1423,6 +1429,7 @@ struct ProviderSaveRequest: Encodable, Sendable {
         try c.encodeIfPresent(reportAgents, forKey: .reportAgents)
         try c.encodeIfPresent(from, forKey: .from)
         try c.encodeIfPresent(unlisted, forKey: .unlisted)
+        try c.encodeIfPresent(hideGrouped, forKey: .hideGrouped)
         try c.encodeIfPresent(noModels, forKey: .noModels)
         try c.encodeIfPresent(bestInFamily, forKey: .bestInFamily)
         try c.encodeIfPresent(listOff, forKey: .listOff)

@@ -263,10 +263,16 @@ struct PluginListingDTO: Codable, Sendable, Identifiable {
         return ""
     }
 
-    /// 对齐上游 `riskmark.js` 的安装前封号风险提示：内置已知插件即使服务端未返回 `risk: true` 也标注风险。
+    private static let xingchiRiskNote = String(localized: "星驰官方公告提醒勿通过 magpie 等本地网关接入，协议转换、轮换密钥或省略会话 ID 可能触发自动封号，请使用可承受损失的账号。")
+
+    /// 对齐上游 `riskmark.js` 与 `plugin_risk.go` 的安装前封号风险提示：内置已知插件即使服务端未返回 `risk: true` 也标注风险。
     private static let knownRiskyPackages: [String: String] = [
         "opencode-teleagent-auth": String(localized: "TeleAgent 曾封禁通过插件反代使用的账号，请使用可承受损失的账号。"),
         "@johorion/magpie-teleagent": String(localized: "TeleAgent 曾封禁通过插件反代使用的账号，请使用可承受损失的账号。"),
+        "magpie-plugin-freemodel": xingchiRiskNote,
+        "magpie-plugin-gateways": xingchiRiskNote,
+        "magpie-plugin-juhe": xingchiRiskNote,
+        "magpie-plugin-xin-om": xingchiRiskNote,
         "@magpie-community/opencode-agy-cli-auth": String(localized: "Google 可能封禁在其他 Agent 中使用的 Antigravity 账号，请使用可承受损失的账号。"),
         "@magpie-community/opencode-agy-tui-auth": String(localized: "Google 可能封禁在其他 Agent 中使用的 Antigravity 账号，请使用可承受损失的账号。"),
         "@magpie-community/opencode-commandcode-auth": String(localized: "Go 计划通过非公开接口接入，可能被视为违反条款而封号，请使用可承受损失的账号。"),
@@ -279,6 +285,7 @@ struct PluginListingDTO: Codable, Sendable, Identifiable {
     ]
 
     var effectiveRiskNote: String? {
+        if packageName.lowercased().contains("xingchi") { return Self.xingchiRiskNote }
         if let known = Self.knownRiskyPackages[packageName] { return known }
         if risk == true {
             if let riskNote, !riskNote.isEmpty { return riskNote }

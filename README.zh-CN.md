@@ -34,16 +34,26 @@
 - **流畅跟手** — `@Observable` 单向数据流配合分层渲染，120Hz ProMotion 下长列表滚动依然稳定。
 - **安全纯净** — 零第三方依赖；Web Key 与密码保存在系统 Keychain，网络访问仅用原生 `URLSession`。
 
-## 🆕 v0.7.0 更新速览
+## v0.7.2 更新速览
 
-同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7217` → `v0.1.7577`**：
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7771` → `v0.1.7899`**（基于已包含 `v0.1.7754`–`v0.1.7770` 的 `v0.7.1`）：
 
-- **解码兼容与契约对齐**：修复 `ProviderDTO.servedCheck`（兼容新版 `Int` 可检测账号数与旧版 `Bool`）和 `DavSyncStatusDTO.notice`（兼容新版对象与旧版字符串），补齐 Providers / Gateway / Groups / Sync 可选契约字段。
-- **备份导入插件确认流**：接入 `POST /api/backup/look` 预检待安装插件列表，支持勾选后导入（兼容旧服务端 404/405 回退），并展示 `plugins`、`pluginsSkipped`、`pluginsLeft` 与 `pluginErrors`。
-- **模型提供商（Providers）**：休眠策略升级为三态（配额或限流 / 仅配额用尽 / 从不休眠）；订阅账号支持自定义 `displayName` 并保留按 `vendorName` 搜索；新增「允许的 Agent」多选（`onlyagents`）、账号窗口「跟随时间节奏（Keep pace）」以及 xAI 拒绝对话提示与「立即重试」（`gateway/unrest`）。
-- **网关密钥（Gateway）**：支持按 Key 配置推理强度范围（`efforts-key`）和 Skydive 每日分钟上限（`skydive-key`），并在卡片展示对应徽章。
-- **路由组与会话管理**：停用的用户路由组默认折叠；成员选择器合并媒体/检索模型并标注用途；规则编辑器支持一键插入 Token 限额暂停规则模板；会话管理支持「全部」跨 Agent 时间线（`agent=*`）及 `agent|id` 复合选择键。
-- **云端同步与插件**：S3/WebDAV 高级设置支持自定义 `User-Agent`；插件商店按上游 `riskmark.js` 在安装前展示官方与 TeleAgent 插件封号风险标记，并显示正在等待的 registry 主机。
+- **路由组 `ruleOnly`**：支持解码 `GroupDTO.ruleOnly`（仅由规则命中的成员模型），并在成员重排与编辑保存（`GroupSaveRequest`）时无损保留。
+- **结构化占用拒绝解析（`used`）**：`MagpieAPIClient` 同时兼容新版 `used` 与旧版 `why` 错误信封，`UnremovedProviderDTO` 新增 `used`，`GroupInUsePlaceDTO` 支持拼接 `in` 设置路径面包屑（如 `Settings › Models › ...`）。
+- **Codex 小模型替代与独立关闭视频生成**：新增 `SettingsDTO.codexSmallModel` 及 `POST /api/settings/codex-small` 设置项选择器，并覆盖 `videoGen = "off"` 解码校验。
+- **云端同步用量保留时长**：新增 `DavSyncStatusDTO.usageDays` 及 `POST /api/davsync/usage-days` 选择器（90 天 / 1 年 / 全部）。
+- **Agent、配额、`MAGPIE_ADDR` 与插件风险**：补充 `AgentDTO.menuLive` 与 `FieldDTO.wire`（适配 Pi Roam）、`QuotaItemDTO.sharedBalance` / `maybeShared` / `creditsPool`、`SettingsDTO.addrEnv`，以及 `PluginListingDTO` 的 Xingchi（星驰）封号风险识别。
+
+## v0.7.0 更新速览
+
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7217` → `v0.1.7753`**（随后的 `v0.7.1` 已包含 `v0.1.7754`–`v0.1.7770`）：
+
+- **修复 iPhone 底部搜索栏与 Tab 栏重叠（#9）**：重构 `MagpieCompactShellController`，将各页面容器直接托管在 `UITabBarController` 内并在固定/更多槽位间复用 `UIHostingController` 实例，修复 Library、Sessions 等根页面的 `.searchable` 搜索栏与浮动 Liquid Glass `UITabBar` 重叠问题。
+- **路由组共享管理与占用保护**：支持复制管理令牌、自动接收更新开关与「用本机覆盖」（`over`）；删除被设置占用的路由组时解析结构化 `GroupInUse` 占用位置；`GroupSaveRequest` 自动省略空 `weights` / `weightTenths`；导入预览补齐 `serves`/`of`、`models`、`unnamed` 与 `was → to` 变更摘要。
+- **Library 安全警告确认、原生插件扫描与局域网作品**：市场安装技能或 Claude 插件遇到新安全警告时弹出二次确认（携带 `seen` 重试）；安全扫描新增原生已安装插件（`GET /api/library/check/found-plugins`）；Bili 设置支持移除失效摘要模型；Artifacts 新增局域网分享开关与可复制地址。
+- **会话标签、账本筛选分页与额度设置**：会话管理支持新建与切换跨电脑同步标签并停止查询无效 `effort` 分段；用量账本支持按电脑（`remotes`）与标签筛选及任意页跳转；设置新增 Claude 额度读取时机、额度卡片列数、每日签到失败通知与「使用积分」显隐选项。
+- **提供商、Gateway、路由与云同步**：提供商「Agent 列表展示」升级为三态（全部模型 / 隐藏已在组内的 / 仅通过路由组）；Gateway 密钥新增用量分享权限（`USAGE`）；路由候选展示并发已满、预计释放与 `Persistent` 标记；云同步新增脱敏会话标题与 Artifacts 同步开关及 `pluginsStay` 提示。
+- **基线合并（`v0.1.7217` → `v0.1.7577`）**：包含 `servedCheck` `Int`/`Bool` 兼容、`DavSyncStatusDTO.notice` 对象解码、`POST /api/backup/look` 备份插件确认流、三态休眠策略、`onlyAgents`、`Keep pace`、xAI `unrest`、按 Key 推理档/Skydive 配额、跨 Agent「全部」会话视图、自定义同步 `User-Agent` 与插件封号风险标记。
 
 ## v0.6.0 更新速览
 

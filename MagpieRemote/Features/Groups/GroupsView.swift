@@ -315,7 +315,7 @@ struct GroupsView: View {
         .sheet(isPresented: $showingSkipSheet) {
             GroupSkipSheet(
                 items: viewModel.skippable,
-                current: viewModel.skip ?? []
+                current: viewModel.skip
             )
             .environment(viewModel)
         }
@@ -859,9 +859,27 @@ private struct GroupImportSheet: View {
                     Section {
                         Text(preview.plan.name)
                             .font(.subheadline.weight(.semibold))
+                        if preview.manage == true {
+                            Label(String(localized: "检测到管理令牌：导入后可在这台电脑继续维护该分享组"), systemImage: "key.fill")
+                                .font(.caption)
+                                .foregroundStyle(MagpieTheme.accent)
+                        }
                         if let note = preview.plan.note, !note.isEmpty {
                             Text(note)
                                 .font(.caption)
+                                .foregroundStyle(MagpieTheme.textSecondary)
+                        }
+                        if let ofCount = preview.plan.of, ofCount > 0 {
+                            let served = preview.plan.serves ?? 0
+                            Text(String(localized: "本机可用 \(served) / \(ofCount) 个模型"))
+                                .font(.caption2)
+                                .foregroundStyle(served == ofCount ? MagpieTheme.green : MagpieTheme.amber)
+                        }
+                        if let was = preview.plan.was, let to = preview.plan.to {
+                            let oldCount = was.members?.count ?? 0
+                            let newCount = to.members?.count ?? 0
+                            Text(String(localized: "覆盖更新：\(was.name)（\(oldCount) 个成员）→ \(to.name)（\(newCount) 个成员）"))
+                                .font(.caption2)
                                 .foregroundStyle(MagpieTheme.textSecondary)
                         }
                         if preview.plan.empty == true {
@@ -894,6 +912,23 @@ private struct GroupImportSheet: View {
                                     .foregroundStyle((member.here?.isEmpty == false) ? MagpieTheme.green : MagpieTheme.textMuted)
                                 }
                             }
+                        }
+                        if let models = preview.plan.models, !models.isEmpty {
+                            ForEach(models) { model in
+                                HStack {
+                                    Text(model.shared)
+                                        .font(.system(size: 11, design: .monospaced))
+                                    Spacer()
+                                    Text(model.served == true ? String(localized: "可用") : String(localized: "本机缺失"))
+                                        .font(.caption2)
+                                        .foregroundStyle(model.served == true ? MagpieTheme.green : MagpieTheme.textMuted)
+                                }
+                            }
+                        }
+                        if let unnamed = preview.plan.unnamed, unnamed > 0 {
+                            Text(String(localized: "另有 \(unnamed) 个模型未列出名称"))
+                                .font(.caption2)
+                                .foregroundStyle(MagpieTheme.textMuted)
                         }
                     } header: {
                         Text(String(localized: "成员映射预览"))
@@ -964,13 +999,23 @@ private struct GroupImportSheet: View {
         errorMessage = nil
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
-            let ok = await viewModel.importGroup(
-                client: client,
-                text: preview?.text ?? value,
-                source: preview?.source?.id,
-                use: useMap.isEmpty ? nil : useMap,
-                replaceExisting: replaceExisting
-            )
+            let ok: Bool
+            if preview?.manage == true {
+                ok = await viewModel.manageSharedGroup(
+                    client: client,
+                    text: value,
+                    into: preview?.into,
+                    use: useMap.isEmpty ? nil : useMap
+                )
+            } else {
+                ok = await viewModel.importGroup(
+                    client: client,
+                    text: preview?.text ?? value,
+                    source: preview?.source?.id,
+                    use: useMap.isEmpty ? nil : useMap,
+                    replaceExisting: replaceExisting
+                )
+            }
             working = false
             if ok {
                 dismiss()
@@ -993,6 +1038,8 @@ private struct GroupShareSheet: View {
     @State private var shareAuthor = ""
     @State private var sharePublic = true
     @State private var isPublishing = false
+    @State private var shareToken: String?
+    @State private var shareStatus: GroupShareStatusDTO?
     @State private var errorMessage: String?
 
     private var existingLink: GroupShareMineDTO? {
@@ -1024,6 +1071,21 @@ private struct GroupShareSheet: View {
                                 }
                                 .buttonStyle(MagpiePrimaryButtonStyle(tint: MagpieTheme.accent))
 
+                                Button {
+                                    guard let client = app.client else { return }
+                                    Task {
+                                        if let token = await viewModel.fetchShareToken(client: client, id: group.id) {
+                                            shareToken = token
+                                            UIPasteboard.general.string = token
+                                            MagpieHaptics.success()
+                                        }
+                                    }
+                                } label: {
+                                    Label(String(localized: "复制管理令牌"), systemImage: "key")
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .buttonStyle(.bordered)
+
                                 Button(role: .destructive) {
                                     guard let client = app.client else { return }
                                     isPublishing = true
@@ -1037,6 +1099,35 @@ private struct GroupShareSheet: View {
                                 }
                                 .buttonStyle(.bordered)
                                 .disabled(isPublishing)
+                            }
+
+                            Toggle(String(localized: "自动接收其他电脑的更新"), isOn: Binding(
+                                get: { link.auto == true },
+                                set: { on in
+                                    guard let client = app.client else { return }
+                                    Task { _ = await viewModel.setShareAuto(client: client, id: group.id, on: on) }
+                                }
+                            ))
+                            .font(.caption)
+                            .tint(MagpieTheme.green)
+
+                            if let newer = shareStatus?.newer, newer > (link.version ?? 0) {
+                                HStack(spacing: 8) {
+                                    Text(String(localized: "检测到其他电脑发布了新版本 v\(newer)"))
+                                        .font(.caption2)
+                                        .foregroundStyle(MagpieTheme.amber)
+                                    Spacer()
+                                    Button(String(localized: "用本机覆盖")) {
+                                        publish(over: newer)
+                                    }
+                                    .font(.caption2.weight(.semibold))
+                                    .buttonStyle(.bordered)
+                                }
+                            }
+                            if shareToken != nil {
+                                Text(String(localized: "管理令牌已复制到剪贴板，请妥善保管。"))
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.green)
                             }
                         } else {
                             TextField(String(localized: "标题"), text: $shareTitle)
@@ -1115,8 +1206,20 @@ private struct GroupShareSheet: View {
                 }
             }
             .task {
-                if shareTitle.isEmpty { shareTitle = group.name }
-                guard text == nil, let client = app.client else { return }
+                if shareTitle.isEmpty {
+                    let meta = existingLink?.opens ?? existingLink.flatMap {
+                        GroupShareMetaDTO(title: $0.title ?? group.name, description: $0.description, author: $0.author, isPublic: $0.isPublic ?? true)
+                    }
+                    shareTitle = meta?.title ?? group.name
+                    shareDesc = meta?.description ?? group.note ?? ""
+                    shareAuthor = meta?.author ?? ""
+                    sharePublic = meta?.isPublic ?? true
+                }
+                guard let client = app.client else { return }
+                if existingLink != nil {
+                    shareStatus = await viewModel.checkShareStatus(client: client, id: group.id)
+                }
+                guard text == nil else { return }
                 if let shared = await viewModel.share(client: client, id: group.id) {
                     text = shared
                 } else {
@@ -1126,7 +1229,7 @@ private struct GroupShareSheet: View {
         }
     }
 
-    private func publish() {
+    private func publish(over: Int? = nil) {
         guard let client = app.client else { return }
         isPublishing = true
         errorMessage = nil
@@ -1137,7 +1240,7 @@ private struct GroupShareSheet: View {
             isPublic: sharePublic
         )
         Task {
-            if let published = await viewModel.publishGroup(client: client, id: group.id, meta: meta) {
+            if let published = await viewModel.publishGroup(client: client, id: group.id, meta: meta, over: over) {
                 UIPasteboard.general.string = published.url
             } else {
                 errorMessage = viewModel.errorMessage ?? String(localized: "发布失败")

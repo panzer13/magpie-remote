@@ -420,6 +420,19 @@ struct GroupPlanRowDTO: Codable, Sendable, Identifiable, Hashable {
     var rest: GroupPlanRestDTO?
     var capped: Int?
     var pastCap: Bool?
+    var budget: Bool?
+    var budgetTokens: Double?
+    var tokensUsed: Double?
+    var tokensFlight: Double?
+    var spendCap: Double?
+    var spendAmount: Double?
+    var spendCur: String?
+    var spendRate: Double?
+    var spent: Double?
+    var spendFlight: Double?
+    var spendPeriod: String?
+    var spendUnread: Bool?
+    var capBack: String?
     var noCredits: Bool?
     var unread: String?
     var member: String?
@@ -450,6 +463,8 @@ struct GroupPlanRowDTO: Codable, Sendable, Identifiable, Hashable {
         case provider, name, icon, who, user, kind, model, fixed, fast, ultra, routing, known
         case used, amount, limit, unit, balance, renews, pace, due, tokens, free, expires
         case lateTtft, lateTps, price, context, turn, rest, capped, pastCap, noCredits, unread
+        case budget, budgetTokens, tokensUsed, tokensFlight
+        case spendCap, spendAmount, spendCur, spendRate, spent, spendFlight, spendPeriod, spendUnread, capBack
         case member, share, paused
     }
 
@@ -487,6 +502,19 @@ struct GroupPlanRowDTO: Codable, Sendable, Identifiable, Hashable {
         self.rest = try? c.decodeIfPresent(GroupPlanRestDTO.self, forKey: .rest)
         self.capped = try? c.decodeIfPresent(Int.self, forKey: .capped)
         self.pastCap = try? c.decodeIfPresent(Bool.self, forKey: .pastCap)
+        self.budget = try? c.decodeIfPresent(Bool.self, forKey: .budget)
+        self.budgetTokens = try? c.decodeIfPresent(Double.self, forKey: .budgetTokens)
+        self.tokensUsed = try? c.decodeIfPresent(Double.self, forKey: .tokensUsed)
+        self.tokensFlight = try? c.decodeIfPresent(Double.self, forKey: .tokensFlight)
+        self.spendCap = try? c.decodeIfPresent(Double.self, forKey: .spendCap)
+        self.spendAmount = try? c.decodeIfPresent(Double.self, forKey: .spendAmount)
+        self.spendCur = try? c.decodeIfPresent(String.self, forKey: .spendCur)
+        self.spendRate = try? c.decodeIfPresent(Double.self, forKey: .spendRate)
+        self.spent = try? c.decodeIfPresent(Double.self, forKey: .spent)
+        self.spendFlight = try? c.decodeIfPresent(Double.self, forKey: .spendFlight)
+        self.spendPeriod = try? c.decodeIfPresent(String.self, forKey: .spendPeriod)
+        self.spendUnread = try? c.decodeIfPresent(Bool.self, forKey: .spendUnread)
+        self.capBack = try? c.decodeIfPresent(String.self, forKey: .capBack)
         self.noCredits = try? c.decodeIfPresent(Bool.self, forKey: .noCredits)
         self.unread = try? c.decodeIfPresent(String.self, forKey: .unread)
         self.member = try? c.decodeIfPresent(String.self, forKey: .member)

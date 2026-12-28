@@ -56,6 +56,15 @@ struct UsageView: View {
     @State private var isAccountsExpanded = true
     @State private var isKeysExpanded = true
     @State private var isHeatmapExpanded = true
+    @State private var collapsedQuotaKeys: Set<String> = []
+
+    private func quotaKey(_ quota: QuotaItemDTO) -> String {
+        "\(quota.provider)|\(quota.user ?? "")|\(quota.name)"
+    }
+
+    private var allQuotasCollapsed: Bool {
+        !displayedQuotas.isEmpty && displayedQuotas.allSatisfy { collapsedQuotaKeys.contains(quotaKey($0)) }
+    }
 
     private let periods: [(String, String)] = [
         ("today", String(localized: "今天")),
@@ -584,6 +593,29 @@ struct UsageView: View {
             HStack {
                 MagpieSectionLabel(title: String(localized: "订阅额度与余量"), detail: String(localized: "\(displayedQuotas.count) 个账户"))
                 Spacer()
+                if displayedQuotas.count >= 2 {
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            if allQuotasCollapsed {
+                                collapsedQuotaKeys.removeAll()
+                            } else {
+                                collapsedQuotaKeys = Set(displayedQuotas.map(quotaKey))
+                            }
+                        }
+                        MagpieHaptics.light()
+                    } label: {
+                        Label(
+                            allQuotasCollapsed ? String(localized: "全部展开") : String(localized: "全部折叠"),
+                            systemImage: allQuotasCollapsed ? "chevron.down" : "chevron.up"
+                        )
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(MagpieTheme.textSecondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(MagpieTheme.pill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
                 if quotaProviders.count >= 2 {
                     Button {
                         activeSheet = .quotaOrder
@@ -685,7 +717,9 @@ struct UsageView: View {
     }
 
     private func quotaCard(_ quota: QuotaItemDTO) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let key = quotaKey(quota)
+        let isCollapsed = collapsedQuotaKeys.contains(key)
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 MagpieIconView(icon: quota.icon ?? quota.provider, name: quota.name, size: 24, cornerRadius: 6)
 
@@ -713,9 +747,30 @@ struct UsageView: View {
                         .foregroundStyle(MagpieTheme.textMuted)
                 }
                 .buttonStyle(.plain)
+
+                // 单卡折叠/展开
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        if isCollapsed {
+                            collapsedQuotaKeys.remove(key)
+                        } else {
+                            collapsedQuotaKeys.insert(key)
+                        }
+                    }
+                    MagpieHaptics.light()
+                } label: {
+                    Image(systemName: isCollapsed ? "chevron.down" : "chevron.up")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(MagpieTheme.textMuted)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isCollapsed ? String(localized: "展开额度卡片") : String(localized: "折叠额度卡片"))
             }
 
-            if let readError = quota.readError, !readError.isEmpty {
+            if !isCollapsed {
+                if let readError = quota.readError, !readError.isEmpty {
                 HStack(spacing: 5) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 9.5))
@@ -860,6 +915,7 @@ struct UsageView: View {
                         .buttonStyle(.plain)
                     }
                 }
+            }
             }
         }
         .padding(11)
@@ -1544,6 +1600,46 @@ struct UsageView: View {
                         )
                     }
 
+                    if let remotes = viewModel.ledger?.remotes, !remotes.isEmpty {
+                        Menu {
+                            Button(String(localized: "全部电脑")) { viewModel.ledgerComputer = ""; applyFilters() }
+                            Button(String(localized: "仅本机")) { viewModel.ledgerComputer = "this"; applyFilters() }
+                            ForEach(remotes) { remote in
+                                let key = "remote:\(remote.provider)"
+                                Button(remote.name) {
+                                    viewModel.ledgerComputer = key
+                                    applyFilters()
+                                }
+                            }
+                        } label: {
+                            filterMenuLabel(
+                                viewModel.ledgerComputer.isEmpty
+                                    ? String(localized: "电脑")
+                                    : (viewModel.ledgerComputer == "this"
+                                        ? String(localized: "仅本机")
+                                        : (remotes.first { "remote:\($0.provider)" == viewModel.ledgerComputer }?.name ?? viewModel.ledgerComputer)),
+                                active: !viewModel.ledgerComputer.isEmpty
+                            )
+                        }
+                    }
+
+                    if let labels = viewModel.ledger?.labels, !labels.isEmpty {
+                        Menu {
+                            Button(String(localized: "全部标签")) { viewModel.ledgerLabel = ""; applyFilters() }
+                            ForEach(labels) { item in
+                                Button("\(item.name) (\(item.n))") {
+                                    viewModel.ledgerLabel = item.name
+                                    applyFilters()
+                                }
+                            }
+                        } label: {
+                            filterMenuLabel(
+                                viewModel.ledgerLabel.isEmpty ? String(localized: "标签") : viewModel.ledgerLabel,
+                                active: !viewModel.ledgerLabel.isEmpty
+                            )
+                        }
+                    }
+
                     Spacer(minLength: 0)
                 }
             }
@@ -1795,29 +1891,55 @@ struct UsageView: View {
                     }
                 }
 
-                if viewModel.ledgerHasMore {
-                    Button {
-                        if let client = app.client {
-                            Task { await viewModel.loadLedger(client: client, reset: false) }
-                        }
-                    } label: {
-                        HStack {
-                            if viewModel.isLedgerLoading {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Image(systemName: "arrow.down.circle")
+                let totalPages = max(1, Int(ceil(Double(viewModel.ledgerTotal) / Double(max(1, viewModel.pageSize)))))
+                let currentPage = max(1, min(totalPages, ((viewModel.ledger?.offset ?? 0) / max(1, viewModel.pageSize)) + 1))
+                if viewModel.ledgerHasMore || totalPages > 1 {
+                    HStack(spacing: 10) {
+                        if totalPages > 1 {
+                            Menu {
+                                ForEach(1...min(totalPages, 50), id: \.self) { page in
+                                    Button(String(localized: "第 \(page) 页")) {
+                                        if let client = app.client {
+                                            Task { await viewModel.loadLedgerPage(client: client, page: page) }
+                                        }
+                                    }
+                                }
+                            } label: {
+                                Label(String(localized: "第 \(currentPage)/\(totalPages) 页"), systemImage: "list.number")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(MagpieTheme.accent)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 10)
+                                    .magpieLiquidSurface(cornerRadius: 12)
                             }
-                            Text(String(localized: "加载更多记录"))
+                            .disabled(viewModel.isLedgerLoading)
                         }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(MagpieTheme.accent)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .magpieLiquidSurface(cornerRadius: 12)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                        if viewModel.ledgerHasMore {
+                            Button {
+                                if let client = app.client {
+                                    Task { await viewModel.loadLedger(client: client, reset: false) }
+                                }
+                            } label: {
+                                HStack {
+                                    if viewModel.isLedgerLoading {
+                                        ProgressView().controlSize(.small)
+                                    } else {
+                                        Image(systemName: "arrow.down.circle")
+                                    }
+                                    Text(String(localized: "加载更多记录"))
+                                }
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(MagpieTheme.accent)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .magpieLiquidSurface(cornerRadius: 12)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(viewModel.isLedgerLoading)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(viewModel.isLedgerLoading)
                 }
             }
         }

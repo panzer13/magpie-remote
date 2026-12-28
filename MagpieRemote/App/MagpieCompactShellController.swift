@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
-/// 被动观察底栏触摸并在「更多」区域接管滑选手势；未接管前不拦截原生 `UITabBarController` 点击与拖拽透镜。
+/// 被动观察底栏触摸并在「更多」区域接管滑选手势；未接管前不拦截原生 `UITabBarController` 点击与拖拽透镜，也不干扰页面内容滚动。
 @MainActor
 private final class BarTouchObserverGesture: UIGestureRecognizer {
     var onTouchBegan: ((CGPoint) -> Void)?
@@ -58,46 +58,107 @@ private final class BarTouchObserverGesture: UIGestureRecognizer {
     }
 }
 
-/// 为原生 `UITabBarController` 占位的透明页控制器，用于让 UIKit 精确计算底栏安全区。
-private final class TabStandInViewController: UIViewController {
-    var onLayoutChanged: (() -> Void)?
+/// 承载单个固定槽或「更多」溢出槽页面内容的稳定容器控制器。
+/// 每个 `UITab` 独占一个容器实例，切换固定/未固定状态时仅转移子 `UIHostingController`，
+/// 避免 UIKit 抛出 `UIViewController cannot be shared between multiple UITab` 崩溃，同时保持页面状态常驻保活。
+@MainActor
+private final class PageSlotContainerViewController: UIViewController {
+    private(set) weak var currentChild: UIViewController?
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-        view.isUserInteractionEnabled = false
+        if let child = currentChild {
+            attach(child)
+        }
     }
 
-    override func viewSafeAreaInsetsDidChange() {
-        super.viewSafeAreaInsetsDidChange()
-        view.setNeedsLayout()
+    override var childForStatusBarStyle: UIViewController? {
+        currentChild
+    }
+
+    override var childForStatusBarHidden: UIViewController? {
+        currentChild
+    }
+
+    override var childForHomeIndicatorAutoHidden: UIViewController? {
+        currentChild
+    }
+
+    func show(_ child: UIViewController) {
+        if currentChild === child, (!isViewLoaded || child.parent === self) {
+            return
+        }
+        detachCurrent()
+        currentChild = child
+        if isViewLoaded {
+            attach(child)
+        }
+        setNeedsStatusBarAppearanceUpdate()
+    }
+
+    func clearContent() {
+        detachCurrent()
+        currentChild = nil
+        setNeedsStatusBarAppearanceUpdate()
+    }
+
+    private func attach(_ child: UIViewController) {
+        if let existingParent = child.parent, existingParent !== self {
+            child.willMove(toParent: nil)
+            child.viewIfLoaded?.removeFromSuperview()
+            child.removeFromParent()
+        }
+        if child.parent !== self {
+            addChild(child)
+        }
+        child.view.frame = view.bounds
+        child.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        if child.view.superview !== view {
+            view.addSubview(child.view)
+        }
+        child.didMove(toParent: self)
+    }
+
+    private func detachCurrent() {
+        guard let old = currentChild else { return }
+        if old.parent === self {
+            old.willMove(toParent: nil)
+            old.viewIfLoaded?.removeFromSuperview()
+            old.removeFromParent()
+        } else if old.viewIfLoaded?.superview === view {
+            old.viewIfLoaded?.removeFromSuperview()
+        }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        guard tabBarController?.selectedViewController === self else { return }
-        onLayoutChanged?()
+        if let child = currentChild, child.viewIfLoaded?.frame != view.bounds {
+            child.view.frame = view.bounds
+        }
     }
 }
 
 /// 包装真原生 iOS 26/27 `UITabBarController`（2–4 个常用固定页 + 「更多」溢出槽），
-/// 并在同级叠放 `LiquidTabOverflowMenu` 以支持点击或按住拖向「更多」自动展开连续滑选。
+/// 由 `UITabBarController` 直接托管真实业务页面，让 UIKit/SwiftUI 原生协调安全区、大标题折叠与底部搜索栏；
+/// 并在同级顶层叠放 `LiquidTabOverflowMenu` 以支持点击或按住拖向「更多」自动展开连续滑选。
 @MainActor
 final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate, UIGestureRecognizerDelegate {
     let systemBar = UITabBarController()
     let overflowMenu = LiquidTabOverflowMenu()
 
     private let moreIdentifier = "magpie.tab.more"
+    private let overflowContainer = PageSlotContainerViewController()
+    private var pinnedContainers: [AppPage: PageSlotContainerViewController] = [:]
 
     private var pinnedItems: [AppPage: UITab] = [:]
+    private var hostedPageProvider: ((AppPage) -> UIViewController)?
     private lazy var moreTab: UITab = UITab(
         title: String(localized: "更多"),
         image: UIImage(systemName: "ellipsis.circle"),
         identifier: moreIdentifier
     ) { [weak self] _ in
-        let vc = TabStandInViewController()
-        vc.onLayoutChanged = { [weak self] in self?.onContentLayoutChanged?() }
-        return vc
+        self?.overflowContainer ?? UIViewController()
     }
 
     private var currentSelection: AppPage = .agents
@@ -107,7 +168,7 @@ final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate
     private var restingPlatterFrame: CGRect?
     private var restingMoreFrame: CGRect?
 
-    // 方案 2：按住底栏拖到 More 时无缝接管并连续滑选
+    // 按住底栏拖到 More 时无缝接管并连续滑选
     private var touchObserver: BarTouchObserverGesture?
     private var trackingPressSession = false
     private var inMoreZone = false
@@ -117,10 +178,9 @@ final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate
 
     var onSelectPage: ((AppPage) -> Void)?
     var onOpenCustomization: (() -> Void)?
-    var onContentLayoutChanged: (() -> Void)?
 
-    var standInSafeAreaInsets: UIEdgeInsets {
-        systemBar.selectedViewController?.view.safeAreaInsets ?? .zero
+    func configurePageProvider(_ provider: @escaping (AppPage) -> UIViewController) {
+        hostedPageProvider = provider
     }
 
     override func viewDidLoad() {
@@ -156,7 +216,7 @@ final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate
         }
         view.addSubview(overflowMenu)
 
-        // 挂载在宿主 view 上而非 systemBar.view，保证原生栏隐藏形变期间持续接收触控移动事件。
+        // 挂载在宿主 view 上而非 tabBar 上，保证原生栏隐藏形变期间持续接收触控移动事件。
         let observer = BarTouchObserverGesture(target: nil, action: nil)
         observer.cancelsTouchesInView = false
         observer.delaysTouchesBegan = false
@@ -206,12 +266,22 @@ final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate
 
     private func syncSelectedTab() {
         if currentPinnedTabs.contains(currentSelection) {
+            if let targetVC = hostedPageProvider?(currentSelection) {
+                if overflowContainer.currentChild === targetVC {
+                    overflowContainer.clearContent()
+                }
+                pinnedContainer(for: currentSelection).show(targetVC)
+            }
             moreTab.title = String(localized: "更多")
             moreTab.image = UIImage(systemName: "ellipsis.circle")
             if let item = pinnedItems[currentSelection], systemBar.selectedTab !== item {
                 systemBar.selectedTab = item
             }
         } else {
+            if let targetVC = hostedPageProvider?(currentSelection) {
+                pinnedContainers[currentSelection]?.clearContent()
+                overflowContainer.show(targetVC)
+            }
             moreTab.title = currentSelection.shortTitle
             moreTab.image = Self.renderOverflowSlotImage(for: currentSelection)
             if systemBar.selectedTab !== moreTab {
@@ -220,17 +290,40 @@ final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate
         }
     }
 
+    private func pinnedContainer(for page: AppPage) -> PageSlotContainerViewController {
+        if let existing = pinnedContainers[page] {
+            return existing
+        }
+        let container = PageSlotContainerViewController()
+        pinnedContainers[page] = container
+        return container
+    }
+
     private func rebuildTabs(pinnedTabs: [AppPage]) {
-        pinnedItems.removeAll()
+        let pinnedSet = Set(pinnedTabs)
+        for (page, container) in pinnedContainers where !pinnedSet.contains(page) {
+            container.clearContent()
+        }
+
         var tabs: [UITab] = pinnedTabs.map { page in
+            let container = pinnedContainer(for: page)
+            // 仅对当前选中的固定页立即挂载 SwiftUI 内容，其余固定页待用户切换时按需挂入，
+            // 避免启动时一次性构建所有固定页。
+            if page == currentSelection, let vc = hostedPageProvider?(page) {
+                if overflowContainer.currentChild === vc {
+                    overflowContainer.clearContent()
+                }
+                container.show(vc)
+            }
+            if let existing = pinnedItems[page] {
+                return existing
+            }
             let item = UITab(
                 title: page.shortTitle,
                 image: UIImage(systemName: page.icon),
                 identifier: "magpie.tab.\(page.rawValue)"
-            ) { [weak self] _ in
-                let vc = TabStandInViewController()
-                vc.onLayoutChanged = { [weak self] in self?.onContentLayoutChanged?() }
-                return vc
+            ) { [weak container] _ in
+                container ?? UIViewController()
             }
             item.accessibilityLabel = page.title
             pinnedItems[page] = item
@@ -240,19 +333,7 @@ final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate
         systemBar.tabs = tabs
     }
 
-    // MARK: - 命中穿透与几何测量
-
-    func drawsBar(_ hit: UIView) -> Bool {
-        if overflowMenu.isActive {
-            return true
-        }
-        guard hit !== view && hit !== systemBar.view else { return false }
-        if hit === overflowMenu || hit.isDescendant(of: overflowMenu) {
-            return true
-        }
-        guard let standIn = systemBar.selectedViewController?.view else { return true }
-        return !standIn.isDescendant(of: hit) && !hit.isDescendant(of: standIn)
-    }
+    // MARK: - 几何测量
 
     private func measurePrimaryPlatterFrame() -> CGRect? {
         let rects = liveSlotFrames()
@@ -322,11 +403,13 @@ final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate
     private func setNativeBarHidden(_ hidden: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        systemBar.view.layer.opacity = hidden ? 0 : 1
+        // 只隐藏 tabBar 本身，保持底层真实页面可见，以便溢出菜单玻璃材质正确折射页面内容。
+        systemBar.tabBar.layer.opacity = hidden ? 0 : 1
+        systemBar.tabBar.isUserInteractionEnabled = !hidden
         CATransaction.commit()
     }
 
-    // MARK: - 打开菜单 & 方案 2 拖拽滑选
+    // MARK: - 打开菜单 & 拖拽滑选
 
     func presentOverflowMenu(tracking: Bool, at point: CGPoint?) {
         guard !overflowMenu.isActive else { return }
@@ -410,7 +493,8 @@ final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate
                 resetRecognizers(in: sub)
             }
         }
-        resetRecognizers(in: systemBar.view)
+        // 仅重置 tabBar 子树上的识别器，避免误打断业务页面的 ScrollView 手势。
+        resetRecognizers(in: systemBar.tabBar)
     }
 
     private func triggerDragOpen(at point: CGPoint) {
@@ -502,11 +586,25 @@ final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate
             }
             return false
         }
+        // 在切换动画开始前预挂目标固定页内容，避免首次切换出现一帧空白。
+        if let matched = pinnedItems.first(where: { $0.value === tab })?.key,
+           let targetVC = hostedPageProvider?(matched) {
+            if overflowContainer.currentChild === targetVC {
+                overflowContainer.clearContent()
+            }
+            pinnedContainer(for: matched).show(targetVC)
+        }
         return true
     }
 
     func tabBarController(_ controller: UITabBarController, didSelectTab selected: UITab, previousTab: UITab?) {
         if let matched = pinnedItems.first(where: { $0.value === selected })?.key, matched != currentSelection {
+            if let targetVC = hostedPageProvider?(matched) {
+                if overflowContainer.currentChild === targetVC {
+                    overflowContainer.clearContent()
+                }
+                pinnedContainer(for: matched).show(targetVC)
+            }
             MagpieHaptics.selection()
             onSelectPage?(matched)
         }
@@ -536,39 +634,11 @@ final class MagpieTabBarController: UIViewController, UITabBarControllerDelegate
     }
 }
 
-/// 分离页面图层与底栏命中穿透的宿主容器，使所有功能页常驻保活不重建。
-private final class MagpieShellPassThroughView: UIView {
-    weak var barController: MagpieTabBarController?
-    let pagesContainerView: UIView
-
-    init(barController: MagpieTabBarController, pagesContainerView: UIView) {
-        self.barController = barController
-        self.pagesContainerView = pagesContainerView
-        super.init(frame: .zero)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        if let tabVC = barController, let barView = tabVC.viewIfLoaded {
-            let converted = convert(point, to: barView)
-            if let hit = barView.hitTest(converted, with: event), tabVC.drawsBar(hit) {
-                return hit
-            }
-        }
-        let pagePoint = convert(point, to: pagesContainerView)
-        return pagesContainerView.hitTest(pagePoint, with: event)
-    }
-}
-
-/// 紧凑屏（iPhone）常驻页面 + 原生 TabBar 壳层控制器。
+/// 紧凑屏（iPhone）原生 `UITabBarController` 壳层控制器：所有页面直接托管在 `UITab` 的专属 `PageSlotContainerViewController` 中，
+/// 并通过 `hostedPages` 缓存保活，避免手动同步 `additionalSafeAreaInsets` 与 `.searchable` / 大标题折叠失步。
 @MainActor
 final class MagpieCompactShellController: UIViewController {
     let barController = MagpieTabBarController()
-    private let pagesContainerView = UIView()
     private var hostedPages: [AppPage: UIHostingController<AnyView>] = [:]
     private var currentSelection: AppPage = .agents
 
@@ -580,6 +650,10 @@ final class MagpieCompactShellController: UIViewController {
         self.app = app
         self.modelContainer = modelContainer
         super.init(nibName: nil, bundle: nil)
+        barController.configurePageProvider { [weak self] page in
+            guard let self else { return UIViewController() }
+            return self.hostedPage(for: page)
+        }
     }
 
     @available(*, unavailable)
@@ -587,43 +661,22 @@ final class MagpieCompactShellController: UIViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func loadView() {
-        view = MagpieShellPassThroughView(barController: barController, pagesContainerView: pagesContainerView)
-    }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-
-        pagesContainerView.frame = view.bounds
-        pagesContainerView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        pagesContainerView.backgroundColor = .clear
-        view.addSubview(pagesContainerView)
 
         addChild(barController)
         barController.view.frame = view.bounds
         barController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(barController.view)
         barController.didMove(toParent: self)
-
-        barController.onContentLayoutChanged = { [weak self] in
-            self?.syncChildSafeAreas()
-        }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        pagesContainerView.frame = view.bounds
-        barController.view.frame = view.bounds
-        for host in hostedPages.values where host.view.frame != pagesContainerView.bounds {
-            host.view.frame = pagesContainerView.bounds
+        if barController.view.frame != view.bounds {
+            barController.view.frame = view.bounds
         }
-        syncChildSafeAreas()
-    }
-
-    override func viewSafeAreaInsetsDidChange() {
-        super.viewSafeAreaInsetsDidChange()
-        syncChildSafeAreas()
     }
 
     func update(
@@ -634,19 +687,12 @@ final class MagpieCompactShellController: UIViewController {
     ) {
         loadViewIfNeeded()
         currentSelection = selection
-        ensureHostedPage(selection)
-
-        for (page, host) in hostedPages {
-            host.view.isHidden = page != selection
-        }
 
         barController.apply(
             selection: selection,
             pinnedTabs: pinnedTabs,
             unpinnedTabs: unpinnedTabs
         )
-
-        syncChildSafeAreas()
 
         if openMoreOnAppear && !didOpenMoreOnLaunch {
             didOpenMoreOnLaunch = true
@@ -656,8 +702,10 @@ final class MagpieCompactShellController: UIViewController {
         }
     }
 
-    private func ensureHostedPage(_ page: AppPage) {
-        if hostedPages[page] != nil { return }
+    private func hostedPage(for page: AppPage) -> UIHostingController<AnyView> {
+        if let existing = hostedPages[page] {
+            return existing
+        }
         let root = AnyView(
             page.destination
                 .environment(app)
@@ -665,27 +713,8 @@ final class MagpieCompactShellController: UIViewController {
         )
         let host = UIHostingController(rootView: root)
         host.view.backgroundColor = .clear
-        addChild(host)
-        host.view.frame = pagesContainerView.bounds
-        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        pagesContainerView.addSubview(host.view)
-        host.didMove(toParent: self)
         hostedPages[page] = host
-    }
-
-    private func syncChildSafeAreas() {
-        guard isViewLoaded else { return }
-        let standIn = barController.standInSafeAreaInsets
-        let host = view.safeAreaInsets
-        let extra = UIEdgeInsets(
-            top: max(0, standIn.top - host.top),
-            left: max(0, standIn.left - host.left),
-            bottom: max(0, standIn.bottom - host.bottom),
-            right: max(0, standIn.right - host.right)
-        )
-        for child in hostedPages.values where child.additionalSafeAreaInsets != extra {
-            child.additionalSafeAreaInsets = extra
-        }
+        return host
     }
 }
 

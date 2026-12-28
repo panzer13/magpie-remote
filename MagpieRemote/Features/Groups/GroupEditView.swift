@@ -701,7 +701,7 @@ struct GroupEditView: View {
 
             if !isMatched {
                 Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                    _ = withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                         members.remove(at: index)
                     }
                     MagpieHaptics.light()

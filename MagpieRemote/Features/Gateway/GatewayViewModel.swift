@@ -569,6 +569,26 @@ final class GatewayViewModel {
         }
     }
 
+    /// 授权或撤销该密钥查看本机用量明细的权限（`POST /api/caller-keys/usage-key`，`#6211`）。
+    func setUsage(client: MagpieAPIClient, keyID: String, usage: Bool) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct Body: Encodable { var key: String; var usage: Bool }
+            let res: GatewayKeysResponseDTO = try await client.send(
+                .post("/api/caller-keys/usage-key", body: Body(key: keyID, usage: usage)),
+                as: GatewayKeysResponseDTO.self
+            )
+            self.keys = res.keys
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
     /// 设置网关密钥允许的推理强度范围（`POST /api/caller-keys/efforts-key`，空串表示不限）。
     func setEfforts(client: MagpieAPIClient, keyID: String, effortMin: String, effortMax: String) async -> Bool {
         isOperating = true

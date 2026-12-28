@@ -186,10 +186,19 @@ final class MagpieAPIClient: Sendable {
         struct ErrorEnvelope: Decodable {
             let error: String?
             let detail: String?
+            let why: String?
+            let used: String?
         }
-        if let obj = try? JSONDecoder().decode(ErrorEnvelope.self, from: data),
-           let message = obj.error, !message.isEmpty {
-            return message
+        if let obj = try? JSONDecoder().decode(ErrorEnvelope.self, from: data) {
+            if let used = obj.used, used.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("[") {
+                return used
+            }
+            if let why = obj.why, why.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("[") {
+                return why
+            }
+            if let message = obj.error, !message.isEmpty {
+                return message
+            }
         }
         return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }

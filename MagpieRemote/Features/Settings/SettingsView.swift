@@ -593,8 +593,8 @@ private struct SettingsStatusBannersView: View {
 private struct SettingsAppearanceSectionView: View {
     @Environment(AppModel.self) private var app
     let viewModel: SettingsViewModel
-    let onUpdateString: (String, String) -> Void
-    let onUpdateInt: (String, Int) -> Void
+    let onUpdateString: @MainActor @Sendable (String, String) -> Void
+    let onUpdateInt: @MainActor @Sendable (String, Int) -> Void
 
     @State private var instanceNameDraft = ""
     @State private var instanceNameEdited = false
@@ -772,9 +772,9 @@ struct SettingsThemeRowView: View {
 private struct SettingsUsageSectionView: View {
     @Environment(AppModel.self) private var app
     let viewModel: SettingsViewModel
-    let onUpdateString: (String, String) -> Void
-    let onUpdateInt: (String, Int) -> Void
-    let onUpdateBool: (String, Bool) -> Void
+    let onUpdateString: @MainActor @Sendable (String, String) -> Void
+    let onUpdateInt: @MainActor @Sendable (String, Int) -> Void
+    let onUpdateBool: @MainActor @Sendable (String, Bool) -> Void
 
     private var settings: SettingsDTO? {
         viewModel.settings ?? app.state?.settings
@@ -856,6 +856,55 @@ private struct SettingsUsageSectionView: View {
                 )
             }
             SettingsRowDividerView()
+            SettingsStringPickerRowView(
+                title: String(localized: "Claude 额度读取时机"),
+                subtitle: String(localized: "仅影响 Claude 订阅，其余供应商沿用全局设置"),
+                icon: "sparkles",
+                tint: MagpieTheme.purple,
+                selection: Binding(
+                    get: { settings?.claudeReads ?? "" },
+                    set: { value in
+                        guard let client = app.client else { return }
+                        Task {
+                            if await viewModel.setQuotaReads(client: client, claude: value),
+                               let updated = viewModel.settings {
+                                app.syncSettings(updated)
+                            }
+                        }
+                    }
+                ),
+                options: [
+                    ("", String(localized: "自动")),
+                    ("asked", String(localized: "仅手动查询"))
+                ]
+            )
+            SettingsRowDividerView()
+            SettingsIntPickerRowView(
+                title: String(localized: "额度卡片列数"),
+                subtitle: String(localized: "宽屏/iPad 下的每行卡片列数"),
+                icon: "square.grid.2x2.fill",
+                tint: MagpieTheme.cyan,
+                selection: SettingsBindings.int(from: settings, key: "cardColumns", fallback: 0, onSet: onUpdateInt),
+                options: [
+                    (0, String(localized: "自动")),
+                    (1, "1"),
+                    (2, "2"),
+                    (3, "3"),
+                    (4, "4")
+                ]
+            )
+            SettingsRowDividerView()
+            SettingsToggleRowView(
+                title: String(localized: "每日签到失败通知"),
+                subtitle: String(localized: "连续失败或需手动处理时推送提醒"),
+                icon: "bell.badge.fill",
+                tint: MagpieTheme.amber,
+                isOn: Binding(
+                    get: { !(settings?.checkinAlertOff ?? false) },
+                    set: { on in onUpdateBool("checkinAlertOff", !on) }
+                )
+            )
+            SettingsRowDividerView()
             cardDetailsRow
         }
     }
@@ -865,7 +914,8 @@ private struct SettingsUsageSectionView: View {
             ("pace", String(localized: "节奏值")),
             ("whole", String(localized: "整周期估算")),
             ("cost", String(localized: "估算 API 价")),
-            ("resets", String(localized: "重置卡行"))
+            ("resets", String(localized: "重置卡行")),
+            ("credits", String(localized: "使用积分"))
         ]
         let hidden = Set(settings?.cardHide ?? [])
         let shown = canonical.filter { !hidden.contains($0.id) }
@@ -936,7 +986,7 @@ private struct SettingsUsageSectionView: View {
 private struct SettingsNetworkSectionView: View {
     @Environment(AppModel.self) private var app
     let viewModel: SettingsViewModel
-    let onUpdateBool: (String, Bool) -> Void
+    let onUpdateBool: @MainActor @Sendable (String, Bool) -> Void
     let onOpenProxies: () -> Void
     let onOpenAlertChannels: () -> Void
     let onOpenSecurity: () -> Void
@@ -1043,8 +1093,8 @@ private struct SettingsNetworkSectionView: View {
 
 private struct SettingsModelsSectionView: View {
     let viewModel: SettingsViewModel
-    let onUpdateString: (String, String) -> Void
-    let onUpdateBool: (String, Bool) -> Void
+    let onUpdateString: @MainActor @Sendable (String, String) -> Void
+    let onUpdateBool: @MainActor @Sendable (String, Bool) -> Void
     let onOpenAgentTuning: () -> Void
 
     var body: some View {
@@ -1068,8 +1118,8 @@ private struct SettingsModelsSectionView: View {
 private struct SettingsClaudeModelsSubgroup: View {
     @Environment(AppModel.self) private var app
     let viewModel: SettingsViewModel
-    let onUpdateString: (String, String) -> Void
-    let onUpdateBool: (String, Bool) -> Void
+    let onUpdateString: @MainActor @Sendable (String, String) -> Void
+    let onUpdateBool: @MainActor @Sendable (String, Bool) -> Void
 
     private var settings: SettingsDTO? {
         viewModel.settings ?? app.state?.settings
@@ -1154,8 +1204,8 @@ private struct SettingsClaudeModelsSubgroup: View {
 private struct SettingsCodexGatewayModelsSubgroup: View {
     @Environment(AppModel.self) private var app
     let viewModel: SettingsViewModel
-    let onUpdateString: (String, String) -> Void
-    let onUpdateBool: (String, Bool) -> Void
+    let onUpdateString: @MainActor @Sendable (String, String) -> Void
+    let onUpdateBool: @MainActor @Sendable (String, Bool) -> Void
     let onOpenAgentTuning: () -> Void
 
     @State private var codexSuggestionsDraft = ""
@@ -1318,7 +1368,7 @@ private struct SettingsCodexGatewayModelsSubgroup: View {
 private struct SettingsPrivacySectionView: View {
     @Environment(AppModel.self) private var app
     let viewModel: SettingsViewModel
-    let onUpdateBool: (String, Bool) -> Void
+    let onUpdateBool: @MainActor @Sendable (String, Bool) -> Void
     let onOpenPrivacyModel: () -> Void
     let onOpenImageReader: () -> Void
 
@@ -1873,7 +1923,7 @@ private struct SettingsDavsyncSectionView: View {
 private struct SettingsAboutSectionView: View {
     @Environment(AppModel.self) private var app
     @Bindable var viewModel: SettingsViewModel
-    let onUpdateString: (String, String) -> Void
+    let onUpdateString: @MainActor @Sendable (String, String) -> Void
     let onOpenServerWhatsNew: () -> Void
     let onOpenRamUsage: () -> Void
     let onRequestRestart: () -> Void
@@ -2077,19 +2127,22 @@ private struct SettingsServerUpdateRowView: View {
 
 // MARK: - 绑定构造辅助
 
+@MainActor
 private enum SettingsBindings {
     static func string(
         from settings: SettingsDTO?,
         key: String,
         fallback: String,
-        onSet: @escaping (String, String) -> Void
+        onSet: @escaping @MainActor @Sendable (String, String) -> Void
     ) -> Binding<String> {
         Binding(
             get: {
                 let value = settings?.value(for: key) ?? ""
                 return value.isEmpty ? fallback : value
             },
-            set: { onSet(key, $0) }
+            set: { value in
+                MainActor.assumeIsolated { onSet(key, value) }
+            }
         )
     }
 
@@ -2097,11 +2150,13 @@ private enum SettingsBindings {
         from settings: SettingsDTO?,
         key: String,
         fallback: Int,
-        onSet: @escaping (String, Int) -> Void
+        onSet: @escaping @MainActor @Sendable (String, Int) -> Void
     ) -> Binding<Int> {
         Binding(
             get: { settings?.intValue(for: key) ?? fallback },
-            set: { onSet(key, $0) }
+            set: { value in
+                MainActor.assumeIsolated { onSet(key, value) }
+            }
         )
     }
 
@@ -2109,11 +2164,13 @@ private enum SettingsBindings {
         from settings: SettingsDTO?,
         key: String,
         fallback: Bool,
-        onSet: @escaping (String, Bool) -> Void
+        onSet: @escaping @MainActor @Sendable (String, Bool) -> Void
     ) -> Binding<Bool> {
         Binding(
             get: { settings?.boolValue(for: key) ?? fallback },
-            set: { onSet(key, $0) }
+            set: { value in
+                MainActor.assumeIsolated { onSet(key, value) }
+            }
         )
     }
 }

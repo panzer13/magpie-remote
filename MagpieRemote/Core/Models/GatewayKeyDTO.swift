@@ -25,6 +25,7 @@ struct GatewayKeyDTO: Codable, Sendable, Identifiable, Hashable {
     var effortMax: String?
     var redact: String?
     var memory: Bool?
+    var usage: Bool?
     var library: String?
     var routing: String?
     var expires: String?

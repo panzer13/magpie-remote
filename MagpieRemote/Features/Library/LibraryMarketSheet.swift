@@ -13,6 +13,7 @@ struct LibraryMarketSheet: View {
     @State private var installTargetDir = ""
     @State private var installingID: String?
     @State private var serverFormItem: LibraryMarketItemDTO?
+    @State private var pendingWarningInstall: (item: LibraryMarketItemDTO, values: [String: String], warnings: [LibraryHeldUpdateDTO])?
     @State private var errorMessage: String?
     @State private var primed = false
 
@@ -149,6 +150,27 @@ struct LibraryMarketSheet: View {
                     await install(item, values: values)
                 }
             }
+            .alert(
+                pendingWarningTitle,
+                isPresented: Binding(
+                    get: { pendingWarningInstall != nil },
+                    set: { if !$0 { pendingWarningInstall = nil; viewModel.pendingWarnings = [] } }
+                )
+            ) {
+                Button(String(localized: "仍然安装"), role: .destructive) {
+                    guard let pending = pendingWarningInstall else { return }
+                    let seen = pending.warnings.compactMap(\.seen).filter { !$0.isEmpty }.joined(separator: ",")
+                    pendingWarningInstall = nil
+                    viewModel.pendingWarnings = []
+                    Task { _ = await install(pending.item, values: pending.values, seen: seen) }
+                }
+                Button(String(localized: "取消"), role: .cancel) {
+                    pendingWarningInstall = nil
+                    viewModel.pendingWarnings = []
+                }
+            } message: {
+                Text(pendingWarningMessage)
+            }
         }
     }
 
@@ -251,7 +273,26 @@ struct LibraryMarketSheet: View {
         }
     }
 
-    private func install(_ item: LibraryMarketItemDTO, values: [String: String]) async -> Bool {
+    private var pendingWarningTitle: String {
+        guard let pending = pendingWarningInstall else { return String(localized: "安全警告") }
+        if pending.warnings.count == 1, let first = pending.warnings.first {
+            return String(localized: "仍然安装 \(first.name)？")
+        }
+        return String(localized: "仍有 \(pending.warnings.count) 项安全警告，继续安装？")
+    }
+
+    private var pendingWarningMessage: String {
+        guard let pending = pendingWarningInstall else { return "" }
+        let lines = pending.warnings.map { item -> String in
+            let count = item.report?.findings.count ?? 0
+            return count > 0
+                ? String(localized: "\(item.name)：检测到 \(count) 条安全发现")
+                : item.name
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private func install(_ item: LibraryMarketItemDTO, values: [String: String], seen: String? = nil) async -> Bool {
         guard let client = app.client else { return false }
         installingID = item.displayName
         defer { installingID = nil }
@@ -266,10 +307,16 @@ struct LibraryMarketSheet: View {
                 client: client,
                 item: item,
                 agents: skillAgents,
-                dir: targetDir.isEmpty ? nil : targetDir
+                dir: targetDir.isEmpty ? nil : targetDir,
+                seen: seen
             )
         } else if kind == "claude" {
-            ok = await viewModel.installMarketClaudePlugin(client: client, item: item, agents: agents)
+            ok = await viewModel.installMarketClaudePlugin(
+                client: client,
+                item: item,
+                agents: agents,
+                seen: seen
+            )
         } else {
             ok = await viewModel.installMarketServer(
                 client: client,
@@ -280,6 +327,8 @@ struct LibraryMarketSheet: View {
         }
         if ok {
             serverFormItem = nil
+        } else if !viewModel.pendingWarnings.isEmpty {
+            pendingWarningInstall = (item: item, values: values, warnings: viewModel.pendingWarnings)
         } else {
             errorMessage = viewModel.marketError
         }

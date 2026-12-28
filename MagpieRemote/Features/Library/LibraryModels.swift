@@ -39,6 +39,7 @@ struct LibraryDTO: Codable, Sendable {
     var partial: Bool?
     var projects: [LibraryProjectDTO]?
     var foundSkip: [String]?
+    var result: LibraryResultDTO?
 
     enum CodingKeys: String, CodingKey {
         case agents, servers, foundServers, skills, foundSkills, newFoundSkills
@@ -47,6 +48,7 @@ struct LibraryDTO: Codable, Sendable {
         case instructions, dir, backups, home, problems
         case copySkills, sharedSkills, sharedDir
         case mcpHub, hubAllTools, hubCode, hubNote, skillRouter, autoUpdateSkills, partial, projects, foundSkip
+        case result
     }
 
     init(from decoder: Decoder) throws {
@@ -86,7 +88,38 @@ struct LibraryDTO: Codable, Sendable {
         self.partial = try? c.decodeIfPresent(Bool.self, forKey: .partial)
         self.projects = try? c.decodeIfPresent([LibraryProjectDTO].self, forKey: .projects)
         self.foundSkip = try? c.decodeIfPresent([String].self, forKey: .foundSkip)
+        self.result = try? c.decodeIfPresent(LibraryResultDTO.self, forKey: .result)
     }
+}
+
+/// 技能 / 插件 / 子代理安装或更新待确认的安全警告项（`#11227` `library.HeldUpdate`）。
+struct LibraryHeldUpdateDTO: Codable, Sendable, Identifiable, Hashable {
+    var name: String
+    var report: SkillScanReportDTO?
+    var seen: String?
+    var idValue: String?
+
+    var id: String { idValue ?? "\(name)|\(seen ?? "")" }
+
+    enum CodingKeys: String, CodingKey {
+        case name, report, seen
+        case idValue = "id"
+    }
+}
+
+/// `library.Result`：变更列表、问题与待用户确认的新安全警告。
+struct LibraryResultDTO: Codable, Sendable, Hashable {
+    var changed: [String]?
+    var warned: [LibraryHeldUpdateDTO]?
+}
+
+/// 插件中仅由 Claude Code 独自运行的组件清单（`library.ClaudePart`）。
+struct LibraryClaudePartDTO: Codable, Sendable, Identifiable, Hashable {
+    var kind: String
+    var name: String
+    var runs: String?
+
+    var id: String { "\(kind)|\(name)|\(runs ?? "")" }
 }
 
 /// 项目级技能 / MCP / 子代理作用域（`library.ProjectView`）。
@@ -560,12 +593,16 @@ final class LibraryViewModel {
         activeAgents.filter(\.supportsProjectSkills)
     }
 
+    /// 待用户二次确认安全警告的安装/更新项（`#11227`）。
+    var pendingWarnings: [LibraryHeldUpdateDTO] = []
+
     /// 从市场安装技能（`market/skill`，source + skillId；指定 `dir` 时直接安装到该项目）。
     func installMarketSkill(
         client: MagpieAPIClient,
         item: LibraryMarketItemDTO,
         agents: [String],
-        dir: String? = nil
+        dir: String? = nil,
+        seen: String? = nil
     ) async -> Bool {
         guard let source = item.source, let skillID = item.skillId else {
             marketError = String(localized: "这个技能缺少来源信息")
@@ -574,6 +611,9 @@ final class LibraryViewModel {
         var body: [String: Any] = ["source": source, "id": skillID, "agents": agents]
         if let dir = dir?.trimmingCharacters(in: .whitespacesAndNewlines), !dir.isEmpty {
             body["dir"] = dir
+        }
+        if let seen, !seen.isEmpty {
+            body["seen"] = seen
         }
         return await performMarket(
             client: client,
@@ -638,6 +678,10 @@ final class LibraryViewModel {
             if let updated = try? JSONDecoder().decode(LibraryDTO.self, from: resData) {
                 library = updated
                 revision += 1
+                if let warned = updated.result?.warned, !warned.isEmpty {
+                    pendingWarnings = warned
+                    return false
+                }
             } else {
                 await refresh(client: client)
             }
@@ -657,16 +701,21 @@ final class LibraryViewModel {
     func installMarketClaudePlugin(
         client: MagpieAPIClient,
         item: LibraryMarketItemDTO,
-        agents: [String]
+        agents: [String],
+        seen: String? = nil
     ) async -> Bool {
         guard let source = item.source, let name = item.name, !source.isEmpty, !name.isEmpty else {
             marketError = String(localized: "这个插件缺少来源信息")
             return false
         }
+        var body: [String: Any] = ["Source": source, "Names": [name], "Agents": agents]
+        if let seen, !seen.isEmpty {
+            body["seen"] = seen
+        }
         return await performMarket(
             client: client,
             path: "/api/library/plugins/install",
-            body: ["Source": source, "Names": [name], "Agents": agents],
+            body: body,
             name: item.displayName
         )
     }
@@ -1032,12 +1081,15 @@ final class LibraryViewModel {
         client: MagpieAPIClient,
         source: String,
         paths: [String],
-        agents: [String]
+        agents: [String],
+        seen: String? = nil
     ) async -> Bool {
-        await perform(
+        var body: [String: Any] = ["source": source, "paths": paths, "agents": agents]
+        if let seen, !seen.isEmpty { body["seen"] = seen }
+        return await perform(
             client: client,
             path: "/api/library/subagents/import",
-            body: ["source": source, "paths": paths, "agents": agents]
+            body: body
         )
     }
 
@@ -1249,8 +1301,23 @@ final class LibraryViewModel {
     }
 
     /// 添加技能所引用的同仓技能。
-    func addSkillCalls(client: MagpieAPIClient, name: String) async -> Bool {
-        await perform(client: client, path: "/api/library/skills/add-calls", body: ["name": name])
+    func addSkillCalls(client: MagpieAPIClient, name: String, seen: String? = nil) async -> Bool {
+        var body: [String: Any] = ["name": name]
+        if let seen, !seen.isEmpty { body["seen"] = seen }
+        return await perform(client: client, path: "/api/library/skills/add-calls", body: body)
+    }
+
+    /// 扫描 Agent 中已安装的原生插件安全风险（`GET /api/library/check/found-plugins`）。
+    func scanFoundPlugins(client: MagpieAPIClient) async -> [String: SkillScanSummaryDTO] {
+        (try? await client.send(.get("/api/library/check/found-plugins"), as: [String: SkillScanSummaryDTO].self, timeout: 60)) ?? [:]
+    }
+
+    func scanFoundPlugin(client: MagpieAPIClient, key: String) async -> SkillScanReportDTO? {
+        try? await client.send(
+            .get("/api/library/check/found-plugins", query: [URLQueryItem(name: "name", value: key)]),
+            as: SkillScanReportDTO.self,
+            timeout: 60
+        )
     }
 
     /// 将项目技能发布为全局技能，或接管为该项目的库托管技能。
@@ -1461,9 +1528,15 @@ final class LibraryViewModel {
             )
             if !resData.isEmpty,
                let updated = try? JSONDecoder().decode(LibraryDTO.self, from: resData),
-               updated.agents != nil || updated.skills != nil || updated.servers != nil || updated.env != nil {
-                library = updated
-                revision += 1
+               updated.agents != nil || updated.skills != nil || updated.servers != nil || updated.env != nil || updated.result != nil {
+                if updated.agents != nil || updated.skills != nil || updated.servers != nil || updated.env != nil {
+                    library = updated
+                    revision += 1
+                }
+                if let warned = updated.result?.warned, !warned.isEmpty {
+                    pendingWarnings = warned
+                    return false
+                }
             } else {
                 await refresh(client: client)
             }
@@ -1522,6 +1595,7 @@ struct ArtifactDTO: Codable, Sendable, Identifiable, Hashable {
     var versions: [ArtifactVersionDTO]
     var shared: String?
     var sharedVersion: Int?
+    var lan: Bool?
     var dbDocs: Int64?
     var dbBytes: Int64?
     var assetFiles: Int?
@@ -1530,7 +1604,7 @@ struct ArtifactDTO: Codable, Sendable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, description, icon, folder, pinned, archived
-        case created, updated, url, versions, shared, sharedVersion
+        case created, updated, url, versions, shared, sharedVersion, lan
         case dbDocs, dbBytes, assetFiles, assetBytes, totalBytes
     }
 
@@ -1549,11 +1623,34 @@ struct ArtifactDTO: Codable, Sendable, Identifiable, Hashable {
         self.versions = (try? c.decode([ArtifactVersionDTO].self, forKey: .versions)) ?? []
         self.shared = try? c.decodeIfPresent(String.self, forKey: .shared)
         self.sharedVersion = try? c.decodeIfPresent(Int.self, forKey: .sharedVersion)
+        self.lan = try? c.decodeIfPresent(Bool.self, forKey: .lan)
         self.dbDocs = try? c.decodeIfPresent(Int64.self, forKey: .dbDocs)
         self.dbBytes = try? c.decodeIfPresent(Int64.self, forKey: .dbBytes)
         self.assetFiles = try? c.decodeIfPresent(Int.self, forKey: .assetFiles)
         self.assetBytes = try? c.decodeIfPresent(Int64.self, forKey: .assetBytes)
         self.totalBytes = try? c.decodeIfPresent(Int64.self, forKey: .totalBytes)
+    }
+
+    /// `POST /api/artifacts/lan` 响应（`artifact.LANState`）。
+    struct LANState: Codable, Sendable, Hashable {
+        var on: Bool
+        var urls: [String]?
+        var asks: Bool?
+        var cant: String?
+        var away: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case on, urls, asks, cant, away
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.on = (try? c.decode(Bool.self, forKey: .on)) ?? false
+            self.urls = try? c.decodeIfPresent([String].self, forKey: .urls)
+            self.asks = try? c.decodeIfPresent(Bool.self, forKey: .asks)
+            self.cant = try? c.decodeIfPresent(String.self, forKey: .cant)
+            self.away = try? c.decodeIfPresent(Bool.self, forKey: .away)
+        }
     }
 
     /// 服务端返回的本地地址（例如 `http://127.0.0.1:PORT/a/<id>/`）需替换为当前连接的远端 Magpie 主机与端口。

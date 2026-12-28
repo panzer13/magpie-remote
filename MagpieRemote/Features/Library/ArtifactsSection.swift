@@ -65,6 +65,29 @@ final class ArtifactsViewModel {
         }
     }
 
+    /// 查询或启停局域网内分享（`POST /api/artifacts/lan`）。
+    func lanShare(client: MagpieAPIClient, id: String, on: Bool? = nil) async -> ArtifactDTO.LANState? {
+        if on != nil { isWorking = true }
+        errorMessage = nil
+        defer { if on != nil { isWorking = false } }
+        do {
+            struct Body: Encodable { let ID: String; let On: Bool? }
+            let state: ArtifactDTO.LANState = try await client.send(
+                .post("/api/artifacts/lan", body: Body(ID: id, On: on)),
+                as: ArtifactDTO.LANState.self,
+                timeout: 30
+            )
+            if on != nil {
+                await load(client: client)
+                MagpieHaptics.success()
+            }
+            return state
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
     func delete(client: MagpieAPIClient, id: String) async -> Bool {
         isWorking = true
         errorMessage = nil
@@ -609,6 +632,7 @@ private struct ArtifactDetailSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var shareURL: String?
+    @State private var lanState: ArtifactDTO.LANState?
     @State private var working = false
     @State private var showingDeleteConfirm = false
     @State private var showingMetaSheet = false
@@ -700,6 +724,62 @@ private struct ArtifactDetailSheet: View {
                             }
                         }
                         .disabled(working)
+
+                        Divider().background(MagpieTheme.borderSubtle)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                Label(String(localized: "局域网分享"), systemImage: "wifi")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(MagpieTheme.textPrimary)
+                                Spacer()
+                                Toggle("", isOn: Binding(
+                                    get: { lanState?.on ?? (artifact.lan == true) },
+                                    set: { on in
+                                        guard let client = app.client else { return }
+                                        working = true
+                                        Task {
+                                            lanState = await viewModel.lanShare(client: client, id: artifact.id, on: on)
+                                            working = false
+                                        }
+                                    }
+                                ))
+                                .labelsHidden()
+                                .tint(MagpieTheme.green)
+                                .disabled(working || (lanState?.cant?.isEmpty == false))
+                            }
+                            if let cant = lanState?.cant, !cant.isEmpty {
+                                Text(cant == "container"
+                                     ? String(localized: "当前 magpie 运行在容器内，局域网设备无法直接访问。")
+                                     : String(localized: "当前电脑未连接到局域网。"))
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.amber)
+                            } else if lanState?.on == true, let urls = lanState?.urls, !urls.isEmpty {
+                                ForEach(urls, id: \.self) { url in
+                                    HStack(spacing: 6) {
+                                        Text(url)
+                                            .font(.system(size: 10.5, design: .monospaced))
+                                            .foregroundStyle(MagpieTheme.accent)
+                                            .lineLimit(1)
+                                            .textSelection(.enabled)
+                                        Spacer()
+                                        Button {
+                                            UIPasteboard.general.string = url
+                                            MagpieHaptics.success()
+                                        } label: {
+                                            Image(systemName: "doc.on.doc")
+                                                .font(.caption2)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .foregroundStyle(MagpieTheme.accent)
+                                    }
+                                }
+                            }
+                        }
+                        .task {
+                            if let client = app.client {
+                                lanState = await viewModel.lanShare(client: client, id: artifact.id, on: nil)
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .magpieCard()

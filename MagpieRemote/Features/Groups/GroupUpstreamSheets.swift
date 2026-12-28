@@ -850,6 +850,10 @@ struct GroupPlanPreviewBlock: View {
         if let rest = row.rest, rest.until != nil || (rest.why?.isEmpty == false) {
             return rest.why?.isEmpty == false ? rest.why : String(localized: "冷却中")
         }
+        if (row.capped ?? 0) > 0 && ((row.budgetTokens ?? 0) > 0 || (row.spendCap ?? 0) > 0) {
+            if row.spendUnread == true { return String(localized: "用量暂不可读") }
+            return row.budget == true ? String(localized: "预算已用尽") : String(localized: "花费上限已达")
+        }
         if row.pastCap == true || (row.capped ?? 0) > 0 { return String(localized: "已达额度上限") }
         if row.noCredits == true { return String(localized: "余额不足") }
         if let unread = row.unread, !unread.isEmpty { return String(localized: "未读取额度") }

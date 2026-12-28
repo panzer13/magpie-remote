@@ -116,12 +116,13 @@ struct RoutingStageCard: View {
             ?? route?.provider
             ?? route?.agent
             ?? "magpie"
-        return Text(name)
+        let head = Text(name)
             .font(.system(size: 13, weight: .semibold))
-            .foregroundColor(MagpieTheme.textPrimary)
-            + Text(headlineTail)
+            .foregroundStyle(MagpieTheme.textPrimary)
+        let tail = Text(headlineTail)
             .font(.system(size: 13))
-            .foregroundColor(MagpieTheme.textMuted)
+            .foregroundStyle(MagpieTheme.textMuted)
+        return Text("\(head)\(tail)")
     }
 
     private var headlineTail: String {

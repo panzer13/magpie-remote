@@ -16,6 +16,10 @@ struct SessionsManageSheet: View {
     @State private var sessionSearchText = ""
     @State private var showingCodexMigrate = false
     @State private var codexTargetProvider = "magpie"
+    @State private var labelTargetSession: SessionManageItemDTO?
+    @State private var newLabelDraft = ""
+    @State private var groupByFolder = false
+    @State private var collapsedFolders: Set<String> = []
 
     var body: some View {
         NavigationStack {
@@ -87,6 +91,29 @@ struct SessionsManageSheet: View {
                 Button(String(localized: "取消"), role: .cancel) {}
             } message: {
                 Text(String(localized: "Codex 历史列表仅展示当前提供方归属的会话。将选中的 \(selectedIDs.count) 个会话迁移到指定提供方（自动保留备份）。"))
+            }
+            .alert(
+                String(localized: "添加会话标签"),
+                isPresented: Binding(
+                    get: { labelTargetSession != nil },
+                    set: { if !$0 { labelTargetSession = nil; newLabelDraft = "" } }
+                )
+            ) {
+                TextField(String(localized: "标签名称"), text: $newLabelDraft)
+                    .autocorrectionDisabled()
+                Button(String(localized: "添加")) {
+                    let trimmed = newLabelDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard let client = app.client, let target = labelTargetSession, !trimmed.isEmpty else { return }
+                    labelTargetSession = nil
+                    newLabelDraft = ""
+                    Task { await viewModel.setLabel(client: client, sessions: [target], label: trimmed, on: true) }
+                }
+                Button(String(localized: "取消"), role: .cancel) {
+                    labelTargetSession = nil
+                    newLabelDraft = ""
+                }
+            } message: {
+                Text(String(localized: "标签会随配置同步到其他电脑。"))
             }
         }
     }
@@ -368,6 +395,25 @@ struct SessionsManageSheet: View {
                     detail: String(localized: "\(viewModel.sessions.count) 个")
                 )
                 Spacer()
+                if !viewModel.sessions.isEmpty {
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            groupByFolder.toggle()
+                        }
+                        MagpieHaptics.light()
+                    } label: {
+                        Label(
+                            groupByFolder ? String(localized: "目录") : String(localized: "平铺"),
+                            systemImage: groupByFolder ? "folder.fill" : "list.bullet"
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(MagpieTheme.textSecondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(MagpieTheme.pill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
                 if !viewModel.sessions.isEmpty && viewModel.selectedAgent != "*" {
                     Button(selectedIDs.count == viewModel.sessions.count
                            ? String(localized: "取消全选")
@@ -495,8 +541,52 @@ struct SessionsManageSheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 20)
             } else {
-                ForEach(viewModel.sessions, id: \.selectionKey) { session in
-                    sessionRow(session)
+                if groupByFolder {
+                    ForEach(groupedSessionsByFolder(), id: \.folder) { group in
+                        let isCollapsed = collapsedFolders.contains(group.folder)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button {
+                                withAnimation(.snappy(duration: 0.2)) {
+                                    if isCollapsed {
+                                        collapsedFolders.remove(group.folder)
+                                    } else {
+                                        collapsedFolders.insert(group.folder)
+                                    }
+                                }
+                                MagpieHaptics.light()
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(MagpieTheme.textMuted)
+                                    Image(systemName: "folder")
+                                        .font(.caption)
+                                        .foregroundStyle(MagpieTheme.accent)
+                                    Text(folderDisplayName(group.folder))
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(MagpieTheme.textPrimary)
+                                        .lineLimit(1)
+                                    Spacer()
+                                    Text("\(group.items.count)")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(MagpieTheme.textMuted)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .background(MagpieTheme.cardSecondary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            if !isCollapsed {
+                                ForEach(group.items, id: \.selectionKey) { session in
+                                    sessionRow(session)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    ForEach(viewModel.sessions, id: \.selectionKey) { session in
+                        sessionRow(session)
+                    }
                 }
 
                 if viewModel.hasMore {
@@ -553,6 +643,23 @@ struct SessionsManageSheet: View {
         }
     }
 
+    private func folderDisplayName(_ folder: String) -> String {
+        if folder.isEmpty { return String(localized: "未知目录") }
+        let last = (folder as NSString).lastPathComponent
+        return last.isEmpty ? folder : last
+    }
+
+    private func groupedSessionsByFolder() -> [(folder: String, items: [SessionManageItemDTO])] {
+        var buckets: [String: [SessionManageItemDTO]] = [:]
+        var order: [String] = []
+        for session in viewModel.sessions {
+            let key = (session.cwd ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if buckets[key] == nil { order.append(key) }
+            buckets[key, default: []].append(session)
+        }
+        return order.map { (folder: $0, items: buckets[$0] ?? []) }
+    }
+
     private func sessionRow(_ session: SessionManageItemDTO) -> some View {
         Button {
             if selectedIDs.contains(session.selectionKey) {
@@ -592,6 +699,18 @@ struct SessionsManageSheet: View {
                     .font(.caption2)
                     .foregroundStyle(MagpieTheme.textMuted)
                     .lineLimit(1)
+                    if let labels = session.labels, !labels.isEmpty {
+                        HStack(spacing: 4) {
+                            ForEach(labels, id: \.self) { label in
+                                Text(label)
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(MagpieTheme.accentSoft, in: Capsule())
+                                    .foregroundStyle(MagpieTheme.accent)
+                            }
+                        }
+                    }
                 }
 
                 Spacer(minLength: 4)
@@ -600,6 +719,29 @@ struct SessionsManageSheet: View {
             .magpieCard(padding: 12, cornerRadius: 16)
         }
         .buttonStyle(MagpiePressableStyle())
+        .contextMenu {
+            Button {
+                newLabelDraft = ""
+                labelTargetSession = session
+            } label: {
+                Label(String(localized: "新建并添加标签…"), systemImage: "plus.circle")
+            }
+            if let existing = viewModel.data?.labels, !existing.isEmpty {
+                Divider()
+                ForEach(existing) { item in
+                    let has = session.labels?.contains(item.name) == true
+                    Button {
+                        guard let client = app.client else { return }
+                        Task { await viewModel.setLabel(client: client, sessions: [session], label: item.name, on: !has) }
+                    } label: {
+                        Label(
+                            has ? String(localized: "移除标签：\(item.name)") : String(localized: "添加标签：\(item.name)"),
+                            systemImage: has ? "tag.slash" : "tag"
+                        )
+                    }
+                }
+            }
+        }
         .disabled(session.deletable == false)
         .opacity(session.deletable == false ? 0.5 : 1)
     }

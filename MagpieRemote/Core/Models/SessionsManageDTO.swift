@@ -18,6 +18,15 @@ struct SessionsManageDTO: Codable, Sendable {
     /// 分页总数与是否仍有更多（默认 500 条起按需加载）。
     var total: Int?
     var more: Bool?
+    /// 会话自定义标签统计（upstream `labels.Count`）。
+    var labels: [SessionLabelCountDTO]?
+}
+
+struct SessionLabelCountDTO: Codable, Sendable, Identifiable, Hashable {
+    var name: String
+    var n: Int
+
+    var id: String { name }
 }
 
 struct SessionManageAgentDTO: Codable, Sendable, Hashable, Identifiable {
@@ -45,12 +54,13 @@ struct SessionManageItemDTO: Codable, Sendable, Hashable, Identifiable {
     var deletable: Bool?
     var permanent: Bool?
     var via: String?
+    var labels: [String]?
 
     /// 跨 Agent 合并视图下的唯一选择键，避免不同 Agent 会话 ID 冲突。
     var selectionKey: String { "\(agent ?? "")|\(id)" }
 
     enum CodingKeys: String, CodingKey {
-        case agent, id, cwd, title, start, last, size, messages, files, deletable, permanent, via
+        case agent, id, cwd, title, start, last, size, messages, files, deletable, permanent, via, labels
     }
 
     init(from decoder: Decoder) throws {
@@ -76,6 +86,7 @@ struct SessionManageItemDTO: Codable, Sendable, Hashable, Identifiable {
         self.deletable = try? c.decodeIfPresent(Bool.self, forKey: .deletable)
         self.permanent = try? c.decodeIfPresent(Bool.self, forKey: .permanent)
         self.via = try? c.decodeIfPresent(String.self, forKey: .via)
+        self.labels = try? c.decodeIfPresent([String].self, forKey: .labels)
     }
 
     func encode(to encoder: Encoder) throws {

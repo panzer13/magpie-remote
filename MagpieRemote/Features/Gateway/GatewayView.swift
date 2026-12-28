@@ -105,6 +105,10 @@ struct GatewayView: View {
                                     if let client = app.client {
                                         Task { _ = await viewModel.setMemory(client: client, keyID: key.id, memory: allow) }
                                     }
+                                }, onUsage: { allow in
+                                    if let client = app.client {
+                                        Task { _ = await viewModel.setUsage(client: client, keyID: key.id, usage: allow) }
+                                    }
                                 }, onMCP: {
                                     mcpTargetKeyID = key.id
                                 }, onAliases: {
@@ -1621,6 +1625,7 @@ private struct GatewayKeyCard: View {
     let onLimit: () -> Void
     let onRouting: (String) -> Void
     let onMemory: (Bool) -> Void
+    let onUsage: (Bool) -> Void
     let onMCP: () -> Void
     let onAliases: () -> Void
     let onEfforts: () -> Void
@@ -1693,6 +1698,15 @@ private struct GatewayKeyCard: View {
                             .padding(.vertical, 2)
                             .background(MagpieTheme.cyan.opacity(0.15))
                             .foregroundStyle(MagpieTheme.cyan)
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                    }
+                    if key.usage == true {
+                        Text("USAGE")
+                            .font(.system(size: 9, weight: .bold))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(MagpieTheme.purple.opacity(0.15))
+                            .foregroundStyle(MagpieTheme.purple)
                             .clipShape(RoundedRectangle(cornerRadius: 4))
                     }
                     if let lib = key.library, !lib.isEmpty {
@@ -1885,6 +1899,14 @@ private struct GatewayKeyCard: View {
                         Label(
                             key.memory == true ? String(localized: "关闭 Memory 访问") : String(localized: "允许 Memory 访问"),
                             systemImage: key.memory == true ? "brain.head.profile.fill" : "brain.head.profile"
+                        )
+                    }
+                    Button {
+                        onUsage(!(key.usage == true))
+                    } label: {
+                        Label(
+                            key.usage == true ? String(localized: "关闭用量查看权限") : String(localized: "允许远端查看用量"),
+                            systemImage: key.usage == true ? "chart.bar.fill" : "chart.bar"
                         )
                     }
                 }

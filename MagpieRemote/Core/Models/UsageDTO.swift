@@ -76,6 +76,12 @@ struct QuotaItemDTO: Codable, Sendable, Identifiable, Hashable {
     var user: String?
     var icon: String?
     var balance: String?
+    /// 与同账号其他 Key 共享同一余额时，首个展示该余额的卡片名称（`#4413`）。
+    var sharedBalance: String?
+    /// 可能与其他卡片共享同一账号余额，汇总时不应重复相加（`#4413`）。
+    var maybeShared: Bool?
+    /// 多个 ChatGPT 账号共享同一个 Workspace 积分池时的首个卡片名称。
+    var creditsPool: String?
     var readError: String?
     var windows: [QuotaWindowDTO]?
     var actions: [QuotaActionDTO]?
@@ -367,6 +373,9 @@ struct UsageLedgerDTO: Codable, Sendable {
     var speeds: [UsageModelSpeedDTO]?
     var providerSpeeds: [UsageProviderSpeedDTO]?
     var tools: [UsageToolCallsDTO]?
+    /// 远端 magpie 计算机状态（`#6211`）与会话标签汇总。
+    var remotes: [UsageRemoteStateDTO]?
+    var labels: [SessionLabelCountDTO]?
 
     enum CodingKeys: String, CodingKey {
         case rows, total, offset, bucket, day, period
@@ -376,8 +385,20 @@ struct UsageLedgerDTO: Codable, Sendable {
         case cost, unpriced, agents, providers, accounts, callerKeys
         case speeds
         case providerSpeeds = "provider_speeds"
-        case tools
+        case tools, remotes, labels
     }
+}
+
+struct UsageRemoteStateDTO: Codable, Sendable, Identifiable, Hashable {
+    var provider: String
+    var name: String
+    var key: String?
+    var computer: String?
+    var state: String
+    var at: String?
+    var reading: Bool?
+
+    var id: String { provider }
 }
 
 struct UsageLedgerRowDTO: Codable, Sendable, Identifiable {
@@ -414,6 +435,8 @@ struct UsageLedgerRowDTO: Codable, Sendable, Identifiable {
     var callerKeyLabel: String?
     var access: String?
     var canceled: Bool?
+    var labels: [String]?
+    var title: String?
 
     var id: String {
         "\(routeId ?? 0)-\(time ?? "")-\(model ?? "")-\(input ?? 0)"
@@ -472,6 +495,7 @@ struct UsageLedgerRowDTO: Codable, Sendable, Identifiable {
         case ttft = "ttft_ms"
         case source
         case callerKeyId, callerKeyLabel, access, canceled
+        case labels, title
     }
 }
 

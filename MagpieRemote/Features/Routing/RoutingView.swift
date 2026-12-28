@@ -760,6 +760,18 @@ struct RoutingRouteDetailSheet: View {
                     if let order = route.order, !order.isEmpty {
                         candidateOrderSection(order)
                     }
+                    if route.persistent == true {
+                        HStack(spacing: 6) {
+                            Image(systemName: "bolt.shield.fill")
+                                .font(.caption)
+                                .foregroundStyle(MagpieTheme.purple)
+                            Text(String(localized: "已请求 Codex Persistent 模式（Responses）"))
+                                .font(.caption)
+                                .foregroundStyle(MagpieTheme.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .magpieCard(padding: 12)
+                    }
 
                     // 缓存与 Token 统计
                     tokenUsageSection
@@ -1162,6 +1174,20 @@ struct RoutingRouteDetailSheet: View {
                                         .padding(.vertical, 1.5)
                                         .background(Capsule().fill(MagpieTheme.cardSecondary))
                                 }
+                                if let full = cand.sessionsFull, full > 0 {
+                                    Text(String(localized: "并发已满(\(full))"))
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(MagpieTheme.amber)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1.5)
+                                        .background(Capsule().fill(MagpieTheme.amberSoft))
+                                }
+                            }
+                            if let full = cand.sessionsFull, full > 0,
+                               let free = cand.sessionsFree, !free.isEmpty {
+                                Text(String(localized: "预计释放：\(free)"))
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.textMuted)
                             }
 
                             if let why = cand.why, !why.isEmpty {
