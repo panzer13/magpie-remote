@@ -34,6 +34,16 @@
 - **流畅跟手** — `@Observable` 单向数据流配合分层渲染，120Hz ProMotion 下长列表滚动依然稳定。
 - **安全纯净** — 零第三方依赖；Web Key 与密码保存在系统 Keychain，网络访问仅用原生 `URLSession`。
 
+## v0.7.4 更新速览
+
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7941` → `v0.1.8044`**（自 `v0.1.7940`，包含 100 个正式 Release `v0.1.7941`–`v0.1.8041` 及 3 个 Tag `v0.1.8042`–`v0.1.8044`，共 155 个提交）：
+
+- **网关密钥自定义图标（`icon-key`）**：`GatewayKeyDTO` 新增 `icon` 字段，密钥列表支持在名称前展示自定义图标，并在 `GatewayViewModel` 接入 `POST /api/caller-keys/icon-key`。
+- **云端同步 Artifacts 大小上限（`artifactMB`）**：`DavSyncStatusDTO` 新增 `artifactMB` 字段，云端同步设置新增 `32 MB` / `128 MB` / `512 MB` / `1 GB` 选择器（`POST /api/davsync/page-size`）。
+- **预热静默时段字段（`codexWarmQuiet` / `claudeWarmQuiet`）**：`SettingsDTO` 新增 Codex 与 Claude Code 的窗口重置预热静默时段字段。
+- **Langfuse Cloud 日本区域**：OTLP 设置页新增 `EU`、`US`、`Japan`（`https://jp.cloud.langfuse.com/api/public/otel`）区域快捷填充按钮。
+- **用量与账本分页响应精简**：`/api/usage` 概览请求附带 `sessions=0`，`/api/usage/requests` 翻页请求附带 `chart=0`，降低响应体积。
+
 ## v0.7.3 更新速览
 
 同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7900` → `v0.1.7940`**（自 `v0.1.7899`，共 39 个正式 Release / 113 个提交）：

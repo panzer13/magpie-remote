@@ -1632,6 +1632,29 @@ private struct SettingsObservabilitySectionView: View {
             ) {
                 setOtel(endpoint: otelEndpointDraft.trimmingCharacters(in: .whitespacesAndNewlines))
             }
+            HStack(spacing: 8) {
+                Text(String(localized: "Langfuse 区域"))
+                    .font(.caption)
+                    .foregroundStyle(MagpieTheme.textMuted)
+                Spacer(minLength: 4)
+                ForEach([
+                    ("EU", "https://cloud.langfuse.com/api/public/otel"),
+                    ("US", "https://us.cloud.langfuse.com/api/public/otel"),
+                    ("Japan", "https://jp.cloud.langfuse.com/api/public/otel")
+                ], id: \.0) { label, url in
+                    Button(label) {
+                        otelEndpointEdited = false
+                        otelEndpointDraft = url
+                        setOtel(endpoint: url)
+                    }
+                    .font(.caption.weight(.medium))
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    .tint(otelEndpointDraft.hasPrefix(url) ? MagpieTheme.cyan : .secondary)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
             SettingsRowDividerView()
             SettingsFieldRowView(
                 title: String(localized: "OTLP 请求头"),

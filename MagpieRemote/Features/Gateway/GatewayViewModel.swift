@@ -474,6 +474,26 @@ final class GatewayViewModel {
         }
     }
 
+    /// 设置或清除网关密钥图标（`POST /api/caller-keys/icon-key`，`a55393c`）。
+    @discardableResult
+    func setIcon(client: MagpieAPIClient, id: String, icon: String) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct Body: Encodable { var key: String; var icon: String }
+            let res: GatewayKeysResponseDTO = try await client.send(
+                .post("/api/caller-keys/icon-key", body: Body(key: id, icon: icon)),
+                as: GatewayKeysResponseDTO.self
+            )
+            self.keys = res.keys
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
     /// 设置、替换或移除一个限额。
     ///
     /// - `index == nil`：把 `limit` 作为该 Key 唯一的限额（`limit == nil` 即清除）。

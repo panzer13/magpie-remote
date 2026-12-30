@@ -124,6 +124,8 @@ struct DavSyncStatusDTO: Codable, Sendable, Hashable {
     var followServer: Bool?
     /// 本机在云端保留的用量天数（`90` / `365` / `-1` 表示全部，`#8034`）。
     var usageDays: Int?
+    /// 单个 Artifacts 页面的同步大小上限（MB，`32` / `128` / `512` / `1024`，`912fd2d`）。
+    var artifactMB: Int?
     var last: String?
     var error: String?
     var notice: DavSyncNoticeDTO?
@@ -134,7 +136,7 @@ struct DavSyncStatusDTO: Codable, Sendable, Hashable {
         case on, kind, url, user, passwordSet, passphraseSet, endpoint, region, pathStyle, userAgent, branch
         case container, accountKey, keys, agents, library, skills, mcp, memory, providers, settings
         case profiles, usage, sessionTitles, titlesLeft, artifacts, artifactsSaid, signIns, pluginsStay
-        case agentFiles, auto, followServer, usageDays, last, error, notice, undo, applied
+        case agentFiles, auto, followServer, usageDays, artifactMB, last, error, notice, undo, applied
     }
 
     init(from decoder: Decoder) throws {
@@ -172,6 +174,7 @@ struct DavSyncStatusDTO: Codable, Sendable, Hashable {
         self.auto = try? c.decodeIfPresent(Int.self, forKey: .auto)
         self.followServer = try? c.decodeIfPresent(Bool.self, forKey: .followServer)
         self.usageDays = try? c.decodeIfPresent(Int.self, forKey: .usageDays)
+        self.artifactMB = try? c.decodeIfPresent(Int.self, forKey: .artifactMB)
         self.last = try? c.decodeIfPresent(String.self, forKey: .last)
         self.error = try? c.decodeIfPresent(String.self, forKey: .error)
         self.notice = try? c.decodeIfPresent(DavSyncNoticeDTO.self, forKey: .notice)

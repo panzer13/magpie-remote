@@ -34,6 +34,16 @@
 - **Smooth and responsive** — `@Observable` unidirectional data flow with layered rendering; long lists stay stable at 120Hz ProMotion.
 - **Secure and clean** — zero third-party dependencies; Web Keys and passwords live in the system Keychain, and networking uses native `URLSession`.
 
+## v0.7.4 Highlights
+
+Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7941` → `v0.1.8044`** (from `v0.1.7940`, 100 official releases `v0.1.7941`–`v0.1.8041` + 3 tags `v0.1.8042`–`v0.1.8044`, 155 commits):
+
+- **Gateway Key Icons (`icon-key`)** — Adds `GatewayKeyDTO.icon`, renders custom icons ahead of key names, and adds `GatewayViewModel.setIcon` (`POST /api/caller-keys/icon-key`).
+- **Artifacts Sync Page Size Limit (`artifactMB`)** — Adds `DavSyncStatusDTO.artifactMB` and a picker (`32 MB` / `128 MB` / `512 MB` / `1 GB`) backed by `POST /api/davsync/page-size` in Cloud Sync settings.
+- **Warm-Up Quiet Hours (`codexWarmQuiet` / `claudeWarmQuiet`)** — Adds `codexWarmQuiet` and `claudeWarmQuiet` fields to `SettingsDTO` for Codex and Claude Code warm-up-on-reset quiet hours.
+- **Langfuse Cloud Japan Region** — Adds quick-select presets for `EU`, `US`, and `Japan` (`https://jp.cloud.langfuse.com/api/public/otel`) in OTLP settings.
+- **Lighter Usage & Ledger Payloads** — Sends `sessions=0` on `/api/usage` overview requests and `chart=0` on `/api/usage/requests` pagination fetches to reduce response size.
+
 ## v0.7.3 Highlights
 
 Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7900` → `v0.1.7940`** (from `v0.1.7899`, 39 releases / 113 commits):

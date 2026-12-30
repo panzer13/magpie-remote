@@ -122,6 +122,44 @@ enum WhatsNewCatalog {
     static func allReleases() -> [WhatsNewRelease] {
         [
             WhatsNewRelease(
+                version: "0.7.4",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.4")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.7.4-gateway-key-icon",
+                        symbolName: "key.viewfinder",
+                        accentColor: .indigo,
+                        title: String(localized: "网关密钥自定义图标"),
+                        summary: String(localized: "同步上游 yetone/magpie v0.1.7941–v0.1.8044（100 个正式 Release + 3 个最新 Tag，共 155 个提交）：GatewayKeyDTO 新增 icon 字段，密钥列表展示自定义图标并接入 POST /api/caller-keys/icon-key。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.4-davsync-page-size",
+                        symbolName: "externaldrive.badge.plus",
+                        accentColor: .blue,
+                        title: String(localized: "云端同步 Artifacts 大文件上限"),
+                        summary: String(localized: "DavSyncStatusDTO 新增 artifactMB 字段，云端同步设置接入 POST /api/davsync/page-size，支持选择 32 MB、128 MB、512 MB 或 1 GB 单个页面同步上限。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.4-warmup-quiet-langfuse-jp",
+                        symbolName: "moon.zzz.fill",
+                        accentColor: .purple,
+                        title: String(localized: "预热静默时段与 Langfuse 日本区域"),
+                        summary: String(localized: "SettingsDTO 新增 codexWarmQuiet 与 claudeWarmQuiet 静默时段字段；OTLP 设置新增 Langfuse Cloud EU / US / Japan 区域快捷填充。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.4-usage-payload-light",
+                        symbolName: "bolt.horizontal.fill",
+                        accentColor: .teal,
+                        title: String(localized: "用量概览与账本分页传输精简"),
+                        summary: String(localized: "用量概览请求附带 sessions=0，请求账本翻页加载附带 chart=0，显著减小响应体体积并加快弱网加载。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
                 version: "0.7.3",
                 releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.3")!,
                 features: [

@@ -77,7 +77,8 @@ final class UsageViewModel {
         do {
             var usageQuery = [
                 URLQueryItem(name: "period", value: period),
-                URLQueryItem(name: "tz", value: effectiveTimeZone)
+                URLQueryItem(name: "tz", value: effectiveTimeZone),
+                URLQueryItem(name: "sessions", value: "0")
             ]
             if viaAll {
                 usageQuery.append(URLQueryItem(name: "via", value: "all"))
@@ -140,6 +141,9 @@ final class UsageViewModel {
                 URLQueryItem(name: "limit", value: "\(pageSize)"),
                 URLQueryItem(name: "tz", value: effectiveTimeZone)
             ]
+            if !reset && ledger != nil {
+                query.append(URLQueryItem(name: "chart", value: "0"))
+            }
             let q = ledgerQuery.trimmingCharacters(in: .whitespacesAndNewlines)
             if !q.isEmpty { query.append(URLQueryItem(name: "q", value: q)) }
             if ledgerFailedOnly { query.append(URLQueryItem(name: "failed", value: "1")) }
@@ -212,6 +216,9 @@ final class UsageViewModel {
                 URLQueryItem(name: "limit", value: "\(pageSize)"),
                 URLQueryItem(name: "tz", value: effectiveTimeZone)
             ]
+            if ledger != nil {
+                query.append(URLQueryItem(name: "chart", value: "0"))
+            }
             let q = ledgerQuery.trimmingCharacters(in: .whitespacesAndNewlines)
             if !q.isEmpty { query.append(URLQueryItem(name: "q", value: q)) }
             if ledgerFailedOnly { query.append(URLQueryItem(name: "failed", value: "1")) }

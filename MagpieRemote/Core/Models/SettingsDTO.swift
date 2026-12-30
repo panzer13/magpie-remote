@@ -278,6 +278,10 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     var codexClient: String?
     var codexOpen: String?
     var codexWarmAt: String?
+    /// Codex 窗口重置预热的静默时段（如 `"01:00-06:00"`，空为关闭，`f456da8`）。
+    var codexWarmQuiet: String?
+    /// Claude Code 窗口重置预热的静默时段（如 `"01:00-06:00"`，空为关闭，`f456da8`）。
+    var claudeWarmQuiet: String?
     var codexWarmed: String?
     var claudeWarmed: String?
     var claudeWarmAtOf: [String: String]?
@@ -661,6 +665,8 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         self.codexClient = try? container.decodeIfPresent(String.self, forKey: .codexClient)
         self.codexOpen = try? container.decodeIfPresent(String.self, forKey: .codexOpen)
         self.codexWarmAt = try? container.decodeIfPresent(String.self, forKey: .codexWarmAt)
+        self.codexWarmQuiet = try? container.decodeIfPresent(String.self, forKey: .codexWarmQuiet)
+        self.claudeWarmQuiet = try? container.decodeIfPresent(String.self, forKey: .claudeWarmQuiet)
         self.codexWarmed = try? container.decodeIfPresent(String.self, forKey: .codexWarmed)
         self.claudeWarmed = try? container.decodeIfPresent(String.self, forKey: .claudeWarmed)
         self.claudeWarmAtOf = try? container.decodeIfPresent([String: String].self, forKey: .claudeWarmAtOf)
@@ -779,7 +785,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case mcpTelemetry, contextCap, contextCapAll, pluginPagesFolded, agentsHere, gatewayOn, gatewayWhy, gatewayPaused
         case codexAsyncCompact, codexAsyncCompactPercent, codexAutoReset, codexResetLead, codexServiceTier
         case codexTitles, codexDescriptions, codexPredictions, codexSmallModel, codexAutoReview, codexClient, codexOpen
-        case codexWarmAt, codexWarmed, claudeWarmed, claudeWarmAtOf, codexImages, orcaCodexAsTUI, codexAsyncApp, codexAsyncAt
+        case codexWarmAt, codexWarmQuiet, claudeWarmQuiet, codexWarmed, claudeWarmed, claudeWarmAtOf, codexImages, orcaCodexAsTUI, codexAsyncApp, codexAsyncAt
         case claudeCodeNoDownload, claudeCodeKept, pickerTiersHidden
         case codexUsers, claudeUsers, desktopIsolatedClaude, desktopLongest
         case usageAlert, balanceAlert, resetReminder, turnDoneAlert, maskAlert, dingtalkSet, serverChanSet, ntfyServer, ntfySet, ntfyTokenSet, notifyProblem

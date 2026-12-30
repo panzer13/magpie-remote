@@ -2029,4 +2029,44 @@ final class UpstreamParitySyncTests: XCTestCase {
         XCTAssertEqual(builtin.about, "Optional desktop task window")
         XCTAssertEqual(builtin.on, false)
     }
+
+    func testDecodeUpstreamV018044Additions() throws {
+        // f456da8: SettingsDTO.codexWarmQuiet & claudeWarmQuiet
+        let warmJSON = Data(#"""
+        {
+          "codexWarmQuiet": "01:00-06:00",
+          "claudeWarmQuiet": "00:30-05:30"
+        }
+        """#.utf8)
+        let warmSettings = try JSONDecoder().decode(SettingsDTO.self, from: warmJSON)
+        XCTAssertEqual(warmSettings.codexWarmQuiet, "01:00-06:00")
+        XCTAssertEqual(warmSettings.claudeWarmQuiet, "00:30-05:30")
+
+        // a55393c: GatewayKeyDTO.icon
+        let keyJSON = Data(#"""
+        {
+          "id": "k1",
+          "name": "Cursor Work",
+          "icon": "cursor",
+          "masked": "mp-****abcd"
+        }
+        """#.utf8)
+        let key = try JSONDecoder().decode(GatewayKeyDTO.self, from: keyJSON)
+        XCTAssertEqual(key.id, "k1")
+        XCTAssertEqual(key.name, "Cursor Work")
+        XCTAssertEqual(key.icon, "cursor")
+
+        // 912fd2d: DavSyncStatusDTO.artifactMB
+        let syncJSON = Data(#"""
+        {
+          "on": true,
+          "artifacts": true,
+          "artifactMB": 512
+        }
+        """#.utf8)
+        let sync = try JSONDecoder().decode(DavSyncStatusDTO.self, from: syncJSON)
+        XCTAssertEqual(sync.on, true)
+        XCTAssertEqual(sync.artifacts, true)
+        XCTAssertEqual(sync.artifactMB, 512)
+    }
 }

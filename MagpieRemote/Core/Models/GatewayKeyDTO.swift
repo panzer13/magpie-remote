@@ -4,6 +4,8 @@ import Foundation
 struct GatewayKeyDTO: Codable, Sendable, Identifiable, Hashable {
     var id: String
     var name: String?
+    /// 密钥名称前的图标标识：magpie 内置图标名或已保存的 `"file:…"`（`a55393c`）。
+    var icon: String?
     var masked: String?
     var off: Bool?
     var admin: String?

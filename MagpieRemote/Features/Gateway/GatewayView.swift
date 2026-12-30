@@ -1649,13 +1649,18 @@ private struct GatewayKeyCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(key.isOff ? MagpieTheme.pill : MagpieTheme.accentSoft)
-                    .frame(width: 36, height: 36)
-                Image(systemName: "key.fill")
-                    .font(.system(size: 16))
-                    .foregroundStyle(key.isOff ? MagpieTheme.textMuted : MagpieTheme.accent)
+            if let iconName = key.icon, !iconName.isEmpty {
+                MagpieIconView(icon: iconName, name: key.displayName, size: 36, cornerRadius: 8)
+                    .opacity(key.isOff ? 0.5 : 1)
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(key.isOff ? MagpieTheme.pill : MagpieTheme.accentSoft)
+                        .frame(width: 36, height: 36)
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(key.isOff ? MagpieTheme.textMuted : MagpieTheme.accent)
+                }
             }
 
             VStack(alignment: .leading, spacing: 3) {
