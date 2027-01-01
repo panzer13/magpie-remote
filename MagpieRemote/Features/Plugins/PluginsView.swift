@@ -193,7 +193,11 @@ struct PluginsPageContent: View {
         ) {
             Button(String(localized: "卸载"), role: .destructive) {
                 if let plugin = modals.pendingRemoval, let client = app.client {
-                    Task { await viewModel.remove(client: client, spec: plugin.spec) }
+                    Task {
+                        await viewModel.remove(client: client, spec: plugin.spec)
+                        await viewModel.loadPages(client: client, syncTo: app)
+                        await viewModel.loadPanels(client: client, syncTo: app)
+                    }
                 }
                 modals.pendingRemoval = nil
             }
@@ -342,8 +346,8 @@ struct PluginsPageContent: View {
         async let updatesTask: Void = viewModel.loadUpdates(client: client)
         async let builtinsTask: Void = viewModel.loadBuiltins(client: client)
         async let countsTask: Void = viewModel.loadCounts(client: client)
-        async let pagesTask: Void = viewModel.loadPages(client: client)
-        async let panelsTask: Void = viewModel.loadPanels(client: client)
+        async let pagesTask: Void = viewModel.loadPages(client: client, syncTo: app)
+        async let panelsTask: Void = viewModel.loadPanels(client: client, syncTo: app)
         _ = await (pluginsTask, marketTask, updatesTask, builtinsTask, countsTask, pagesTask, panelsTask)
     }
 }

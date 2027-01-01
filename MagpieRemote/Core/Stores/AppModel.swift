@@ -13,7 +13,10 @@ final class AppModel {
     var activeName: String = ""
     var activeURL: URL?
     private(set) var client: MagpieAPIClient?
+    private(set) var tlsMaterial: ClientTLSMaterial?
     var state: StateDTO?
+    var pluginPages: [PluginPageDTO] = []
+    var pluginPanels: [PluginPanelDTO] = []
     var phase: Phase = .idle
     var errorMessage: String?
     var isRefreshing = false
@@ -102,6 +105,7 @@ final class AppModel {
         }
 
         let client = MagpieAPIClient(baseURL: url, key: key, tlsMaterial: tlsMaterial)
+        self.tlsMaterial = tlsMaterial
         self.client = client
         phase = .loading
         errorMessage = nil
@@ -110,6 +114,7 @@ final class AppModel {
             let loadedState = try await client.send(.get("/api/state"), as: StateDTO.self)
             apply(loadedState)
             await hydrateFXFromSettingsIfNeeded(client: client)
+            await refreshPluginPages()
             lastActiveID = id
             MagpieHaptics.success()
         } catch {
@@ -128,10 +133,29 @@ final class AppModel {
             let loadedState = try await client.send(.get("/api/state"), as: StateDTO.self)
             apply(loadedState)
             await hydrateFXFromSettingsIfNeeded(client: client)
+            await refreshPluginPages()
             errorMessage = nil
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
+    }
+
+    /// 刷新插件扩展页面与内嵌面板列表（供 iPad 侧栏与「更多」角标实时响应）。
+    func refreshPluginPages() async {
+        guard let client else { return }
+        async let pagesTask = try? client.send(.get("/api/plugin-pages"), as: [PluginPageDTO].self)
+        async let panelsTask = try? client.send(.get("/api/plugin-panels"), as: [PluginPanelDTO].self)
+        let (pages, panels) = await (pagesTask, panelsTask)
+        if let pages { pluginPages = pages }
+        if let panels { pluginPanels = panels }
+    }
+
+    func syncPluginPages(_ pages: [PluginPageDTO]) {
+        pluginPages = pages
+    }
+
+    func syncPluginPanels(_ panels: [PluginPanelDTO]) {
+        pluginPanels = panels
     }
 
     /// 应用一次写操作返回的最新 state。
@@ -187,7 +211,10 @@ final class AppModel {
         activeName = ""
         activeURL = nil
         client = nil
+        tlsMaterial = nil
         state = nil
+        pluginPages = []
+        pluginPanels = []
         phase = .idle
         errorMessage = nil
         lastActiveID = nil

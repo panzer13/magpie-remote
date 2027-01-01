@@ -150397,6 +150397,1286 @@
           }
         }
       }
+    },
+    "Codex 压缩触发点模型同步": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex-Komprimierungspunkte synchronisiert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex compaction point model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 圧縮開始点モデルを同期"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 압축 시작점 모델 동기화"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 压缩触发点模型同步"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 壓縮觸發點模型同步"
+          }
+        }
+      }
+    },
+    "同步上游 yetone/magpie v0.1.7900–v0.1.7940：新增 CodexAsyncPointsDTO 与 SettingsDTO.codexAsyncAt 字段，完整兼容后台与常规压缩触发点及推荐比例信息。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisiert mit yetone/magpie v0.1.7900–v0.1.7940: Ergänzt CodexAsyncPointsDTO und SettingsDTO.codexAsyncAt für Hintergrund- und normale Komprimierungsschwellen sowie empfohlene Anteile."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synced with yetone/magpie v0.1.7900–v0.1.7940: adds CodexAsyncPointsDTO and SettingsDTO.codexAsyncAt for background and normal compaction thresholds and recommended shares."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yetone/magpie v0.1.7900–v0.1.7940 に同期：CodexAsyncPointsDTO と SettingsDTO.codexAsyncAt を追加し、バックグラウンド・通常圧縮の開始点と推奨割合に対応しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yetone/magpie v0.1.7900–v0.1.7940 동기화: CodexAsyncPointsDTO 및 SettingsDTO.codexAsyncAt를 추가해 백그라운드/일반 압축 시점과 권장 비율을 지원합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步上游 yetone/magpie v0.1.7900–v0.1.7940：新增 CodexAsyncPointsDTO 与 SettingsDTO.codexAsyncAt 字段，完整兼容后台与常规压缩触发点及推荐比例信息。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步上游 yetone/magpie v0.1.7900–v0.1.7940：新增 CodexAsyncPointsDTO 與 SettingsDTO.codexAsyncAt 欄位，完整相容背景與常規壓縮觸發點及建議比例資訊。"
+          }
+        }
+      }
+    },
+    "仅切换模式下优先选择最先重置账号": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst zurückgesetztes Konto bevorzugen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer soonest-resetting account when switching"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切替専用モードでリセットが早いアカウントを優先"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전환 전용 모드에서 가장 먼저 초기화되는 계정 우선"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅切换模式下优先选择最先重置账号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅切換模式下優先選擇最先重設帳號"
+          }
+        }
+      }
+    },
+    "ProviderDTO 新增 switchNext 并接入 POST /api/provider/switchnext，Codex / Claude 仅切换登录时可在“列表顺序”与“最先重置”之间切换。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ergänzt ProviderDTO.switchNext und POST /api/provider/switchnext, sodass Codex / Claude im Modus „Nur wechseln“ zwischen Listenreihenfolge und zuerst zurückgesetztem Konto wählen können."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds ProviderDTO.switchNext and POST /api/provider/switchnext so Codex and Claude can choose between list order and soonest reset in Only-switch mode."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ProviderDTO.switchNext と POST /api/provider/switchnext を追加し、Codex / Claude の切替専用モードで「リスト順」と「最も早くリセット」を選べるようになりました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ProviderDTO.switchNext와 POST /api/provider/switchnext를 추가해 Codex / Claude 전환 전용 모드에서 목록 순서와 가장 먼저 초기화 우선 중 선택할 수 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ProviderDTO 新增 switchNext 并接入 POST /api/provider/switchnext，Codex / Claude 仅切换登录时可在“列表顺序”与“最先重置”之间切换。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ProviderDTO 新增 switchNext 並接入 POST /api/provider/switchnext，Codex / Claude 僅切換登入時可在「清單順序」與「最先重設」之間切換。"
+          }
+        }
+      }
+    },
+    "插件漏洞安全版本提示": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinweis zur sicheren Plugin-Version"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin vulnerability safe-version notice"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグイン脆弱性の安全バージョン案内"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플러그인 취약점 안전 버전 안내"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件漏洞安全版本提示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外掛漏洞安全版本提示"
+          }
+        }
+      }
+    },
+    "PluginEntryDTO 新增 safeFrom 字段，详情页对已暂停转发请求的存在漏洞版本显示更新提示横幅，引导升级至安全版本。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ergänzt PluginEntryDTO.safeFrom und zeigt auf der Detailseite ein Warnbanner für verwundbare Versionen an, an die magpie keine Anfragen mehr weiterleitet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds PluginEntryDTO.safeFrom and shows an update banner on plugin details when magpie pauses traffic to an unsafe version."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PluginEntryDTO.safeFrom を追加し、magpie が送信を停止した脆弱なバージョンに対して詳細画面で更新案内バナーを表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PluginEntryDTO.safeFrom을 추가해 magpie가 요청 전달을 중지한 취약한 버전에 대해 상세 화면에 업데이트 안내 배너를 표시합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PluginEntryDTO 新增 safeFrom 字段，详情页对已暂停转发请求的存在漏洞版本显示更新提示横幅，引导升级至安全版本。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PluginEntryDTO 新增 safeFrom 欄位，詳情頁對已暫停轉發請求的存在漏洞版本顯示更新提示橫幅，引導升級至安全版本。"
+          }
+        }
+      }
+    },
+    "可选内置插件元数据兼容": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kompatibilität für optionale integrierte Plugins"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional built-in plugin metadata"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オプション内蔵プラグインのメタデータ対応"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택적 내장 플러그인 메타데이터 호환"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选内置插件元数据兼容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可選內建外掛中繼資料相容"
+          }
+        }
+      }
+    },
+    "BuiltinPluginDTO 新增 optional 与 about 字段，兼容 Skydive 等按需安装的可选内置插件响应结构。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ergänzt optional und about in BuiltinPluginDTO für optionale integrierte Plugins wie Skydive."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds optional and about fields to BuiltinPluginDTO to support optional built-in plugins such as Skydive."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BuiltinPluginDTO に optional と about を追加し、Skydive などのオプション内蔵プラグインのレスポンス構造に対応しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BuiltinPluginDTO에 optional 및 about 필드를 추가해 Skydive 같은 선택적 내장 플러그인 응답 구조를 지원합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BuiltinPluginDTO 新增 optional 与 about 字段，兼容 Skydive 等按需安装的可选内置插件响应结构。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BuiltinPluginDTO 新增 optional 與 about 欄位，相容 Skydive 等按需安裝的可選內建外掛回應結構。"
+          }
+        }
+      }
+    },
+    "切换目标账号": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wechselziel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch target"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切替先アカウント"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전환 대상 계정"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换目标账号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切換目標帳號"
+          }
+        }
+      }
+    },
+    "仅切换模式下决定自动换号时优先选择的账号": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legt im Modus „Nur wechseln“ fest, welches Konto beim automatischen Wechsel bevorzugt wird"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chooses which account auto-switching picks first in Only-switch mode"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切替専用モードで自動切替時に優先するアカウントを選びます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전환 전용 모드에서 자동 전환 시 우선 선택할 계정을 지정합니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅切换模式下决定自动换号时优先选择的账号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅切換模式下決定自動換號時優先選擇的帳號"
+          }
+        }
+      }
+    },
+    "列表顺序": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listenreihenfolge"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List order"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リスト順"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "목록 순서"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列表顺序"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清單順序"
+          }
+        }
+      }
+    },
+    "最先重置": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst zurückgesetzt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets soonest"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最も早くリセット"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가장 먼저 초기화"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最先重置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最先重設"
+          }
+        }
+      }
+    },
+    "安全提示：当前版本存在已知漏洞，magpie 已暂停向其发送请求，请更新至 %@ 或更高版本。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherheitshinweis: Diese Version hat eine bekannte Schwachstelle. magpie sendet vorerst keine Anfragen mehr. Bitte auf %@ oder neuer aktualisieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Security notice: this version has a known vulnerability. magpie paused sending requests until you update to %@ or newer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セキュリティ通知：このバージョンには既知の脆弱性があります。magpie はリクエスト送信を停止しています。%@ 以降に更新してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보안 안내: 이 버전에 알려진 취약점이 있습니다. magpie가 요청 전송을 일시 중지했으므로 %@ 이상으로 업데이트해 주세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全提示：当前版本存在已知漏洞，magpie 已暂停向其发送请求，请更新至 %@ 或更高版本。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全提示：目前版本存在已知漏洞，magpie 已暫停向其發送請求，請更新至 %@ 或更高版本。"
+          }
+        }
+      }
+    },
+    "动态路由": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamisches Routing"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamic routing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動的ルーティング"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동적 라우팅"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动态路由"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動態路由"
+          }
+        }
+      }
+    },
+    "动态路由：按 Arena 能力分档、实时延迟健康度、额度节奏与缓存命中自动选型并支持故障升档。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamisches Routing: wählt Modelle automatisch nach Arena-Stufen, Latenz/Zustand, Kontingenttempo und Cache-Hit-Rate aus und eskaliert bei Fehlern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamic routing: automatically picks models using Arena capability tiers, live latency/health, quota pace, and cache warmth, with automatic escalation on failures."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動的ルーティング：Arena 能力ティア・遅延/健全性・クォータペース・キャッシュヒットに基づき自動選択し、障害時に自動エスカレーションします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동적 라우팅: Arena 역량 티어, 실시간 지연/상태, 할당량 페이스 및 캐시 적중을 기반으로 자동 선택하며 장애 시 자동 에스컬레이션합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动态路由：按 Arena 能力分档、实时延迟健康度、额度节奏与缓存命中自动选型并支持故障升档。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動態路由：依 Arena 能力分檔、即時延遲健康度、額度節奏與快取命中自動選型並支援故障升檔。"
+          }
+        }
+      }
+    },
+    "由动态路由按能力分档、健康度与实时延迟选型": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamisch nach Fähigkeitsstufe, Zustand und Echtzeit-Latenz ausgewählt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected dynamically by capability tier, health, and live latency"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "能力ティア・健全性・リアルタイム遅延から動的に選択"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "역량 티어, 상태 및 실시간 지연에 따라 동적으로 선택"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由动态路由按能力分档、健康度与实时延迟选型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由動態路由依能力分檔、健康度與即時延遲選型"
+          }
+        }
+      }
+    },
+    "动态路由档位": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamische Routing-Stufen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamic Routing Tiers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動的ルーティングティア"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동적 라우팅 티어"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动态路由档位"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動態路由檔位"
+          }
+        }
+      }
+    },
+    "前沿档位": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frontier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frontier"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frontier"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frontier"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前沿档位"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前沿檔位"
+          }
+        }
+      }
+    },
+    "主力档位": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workhorse"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workhorse"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workhorse"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workhorse"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主力档位"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主力檔位"
+          }
+        }
+      }
+    },
+    "快速档位": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速档位"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速檔位"
+          }
+        }
+      }
+    },
+    "窗口请求上限": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfragelimit im Zeitfenster"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window Request Limit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィンドウリクエスト上限"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "윈도우 요청 한도"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "窗口请求上限"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "視窗請求上限"
+          }
+        }
+      }
+    },
+    "单个密钥或账号在滚动窗口内上限，0 为不限": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max. Anfragen pro Schlüssel oder Konto im rollierenden Fenster (0 = unbegrenzt)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max requests per key or account in the rolling window (0 = unlimited)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローリングウィンドウ内のキー/アカウントあたりの上限（0 は無制限）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "롤링 윈도우 내 키/계정당 최대 요청 수 (0 = 무제한)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单个密钥或账号在滚动窗口内上限，0 为不限"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "單一金鑰或帳號在滾動視窗內上限，0 為不限"
+          }
+        }
+      }
+    },
+    "窗口时长（分钟）": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fensterdauer (Min.)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window Duration (min)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィンドウ期間（分）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "윈도우 기간(분)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "窗口时长（分钟）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "視窗時長（分鐘）"
+          }
+        }
+      }
+    },
+    "与请求上限配合使用，最长 7 天（10080 分钟）": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammen mit dem Anfragelimit, bis zu 7 Tage (10.080 Minuten)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used with the request limit, up to 7 days (10,080 minutes)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リクエスト上限と併用、最大 7 日（10,080 分）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "요청 한도와 함께 사용하며 최대 7일(10,080분)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与请求上限配合使用，最长 7 天（10080 分钟）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與請求上限搭配使用，最長 7 天（10080 分鐘）"
+          }
+        }
+      }
+    },
+    "动态路由与模型黑名单": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamisches Routing & Modell-Sperrliste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamic Routing & Model Blocklist"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動的ルーティングとモデル除外リスト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동적 라우팅 및 모델 차단 목록"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动态路由与模型黑名单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動態路由與模型黑名單"
+          }
+        }
+      }
+    },
+    "同步上游 yetone/magpie v0.1.8045–v0.1.8185（141 个正式 Release，共 303 个提交）：支持 dynamic 路由模式、exclude 模型黑名单、dynamicLanes 三档实时领跑视图，以及会话级 model trace（GET /api/gateway/session-trace）。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upstream yetone/magpie v0.1.8045–v0.1.8185 (141 Releases, 303 Commits) synchronisiert: Dynamic-Routing, exclude-Sperrliste, dynamicLanes-Übersicht und Session-Model-Trace."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synced upstream yetone/magpie v0.1.8045–v0.1.8185 (141 releases, 303 commits): adds dynamic routing mode, exclude model blocklist, dynamicLanes tier leader card, and session model trace (GET /api/gateway/session-trace)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上流 yetone/magpie v0.1.8045–v0.1.8185（141 リリース・303 コミット）を同期：dynamic ルーティング、exclude 除外リスト、dynamicLanes 3 ティア表示、セッション単位の model trace に対応。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상위 yetone/magpie v0.1.8045–v0.1.8185(141개 릴리스, 303개 커밋) 동기화: dynamic 라우팅, exclude 차단 목록, dynamicLanes 3단계 리더 카드 및 세션 model trace 지원."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步上游 yetone/magpie v0.1.8045–v0.1.8185（141 个正式 Release，共 303 个提交）：支持 dynamic 路由模式、exclude 模型黑名单、dynamicLanes 三档实时领跑视图，以及会话级 model trace（GET /api/gateway/session-trace）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步上游 yetone/magpie v0.1.8045–v0.1.8185（141 個正式 Release，共 303 個提交）：支援 dynamic 路由模式、exclude 模型黑名單、dynamicLanes 三檔即時領跑檢視，以及會話級 model trace（GET /api/gateway/session-trace）。"
+          }
+        }
+      }
+    },
+    "滚动窗口请求限额": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfragelimits im gleitenden Fenster"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sliding-Window Request Limits"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スライディングウィンドウ制限"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "슬라이딩 윈도우 요청 한도"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "滚动窗口请求限额"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "滾動視窗請求限額"
+          }
+        }
+      }
+    },
+    "Provider 详情与保存接口新增 windowRequests / windowMinutes 滚动时间窗口限流（最长 7 天），路由候选明细同步兼容 windowFull、windowMinutes 与 windowFree。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider-Details und Speicher-API unterstützen windowRequests / windowMinutes (bis 7 Tage); Routing-Kandidaten dekodieren windowFull, windowMinutes und windowFree."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider detail and save requests add windowRequests / windowMinutes caps (up to 7 days), and routing candidates decode windowFull, windowMinutes, and windowFree."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider 詳細と保存 API に windowRequests / windowMinutes 上限（最大 7 日）を追加し、ルーティング候補で windowFull・windowMinutes・windowFree に対応。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider 상세 및 저장 API에 windowRequests / windowMinutes 한도(최대 7일)를 추가하고 라우팅 후보에서 windowFull, windowMinutes, windowFree를 지원합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider 详情与保存接口新增 windowRequests / windowMinutes 滚动时间窗口限流（最长 7 天），路由候选明细同步兼容 windowFull、windowMinutes 与 windowFree。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider 詳情與儲存介面新增 windowRequests / windowMinutes 滾動時間視窗限流（最長 7 天），路由候選明細同步相容 windowFull、windowMinutes 與 windowFree。"
+          }
+        }
+      }
+    },
+    "技能仓库搜索与 MCP 工具固定": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skill-Repo-Suche & MCP-Tool-Anheftung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skill Repo Search & MCP Tool Pinning"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキルリポジトリ検索と MCP ツール固定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스킬 저장소 검색 및 MCP 도구 고정"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技能仓库搜索与 MCP 工具固定"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技能倉庫搜尋與 MCP 工具固定"
+          }
+        }
+      }
+    },
+    "资料库接入 GitHub 技能仓库搜索（GET /api/library/market/skill-repos）、MCP 工具固定直曝（shownTools / POST /api/library/servers/tools-shown）以及共享指令吸收（take）。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliothek ergänzt GitHub-Skill-Repo-Suche, angeheftete MCP-Tools (shownTools / tools-shown) und Übernahme geteilter Anweisungen (take)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library adds GitHub skill repo search (GET /api/library/market/skill-repos), MCP pinned tools (shownTools / POST /api/library/servers/tools-shown), and shared instruction take."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリに GitHub スキルリポジトリ検索、MCP ツール固定（shownTools / tools-shown）、共有インストラクション取り込み（take）を追加。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이브러리에 GitHub 스킬 저장소 검색, MCP 도구 고정(shownTools / tools-shown), 공유 지침 가져오기(take)를 추가했습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资料库接入 GitHub 技能仓库搜索（GET /api/library/market/skill-repos）、MCP 工具固定直曝（shownTools / POST /api/library/servers/tools-shown）以及共享指令吸收（take）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料庫接入 GitHub 技能倉庫搜尋（GET /api/library/market/skill-repos）、MCP 工具固定直曝（shownTools / POST /api/library/servers/tools-shown）以及共享指令吸收（take）。"
+          }
+        }
+      }
+    },
+    "插件卸载、云端清理与预热兼容": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin-Entfernung, Sync-Bereinigung & Warm-Up"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin Removal, Sync Cleanup & Warm-Up"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグイン削除・同期整理・ウォームアップ対応"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플러그인 삭제, 동기화 정리 및 워밍업 호환"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件卸载、云端清理与预热兼容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外掛卸載、雲端清理與預熱相容"
+          }
+        }
+      }
+    },
+    "插件列表兼容 searches 纯搜索插件标识，卸载支持可选清空配置（all: true）；云端同步新增 forget-picks；SettingsDTO 预热开关兼容布尔值与字符串。": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugins dekodieren searches, Entfernen unterstützt optional all: true, Cloud Sync ergänzt forget-picks und Warm-Up-Felder akzeptieren Boolean oder String."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin entries decode searches for search-only plugins, removal accepts optional all: true to clear settings, Cloud Sync adds forget-picks, and warm-up fields accept bool or string."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグイン一覧で searches に対応し、削除時の設定消去（all: true）、クラウド同期の forget-picks、SettingsDTO のウォームアップ真偽値/文字列互換を追加。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플러그인 항목에서 searches를 지원하고, 삭제 시 설정 초기화(all: true), 클라우드 동기화 forget-picks 및 SettingsDTO 워밍업 불리언/문자열 호환을 추가했습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件列表兼容 searches 纯搜索插件标识，卸载支持可选清空配置（all: true）；云端同步新增 forget-picks；SettingsDTO 预热开关兼容布尔值与字符串。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外掛列表相容 searches 純搜尋外掛標識，卸載支援可選清空設定（all: true）；雲端同步新增 forget-picks；SettingsDTO 預熱開關相容布林值與字串。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

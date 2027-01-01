@@ -1955,4 +1955,262 @@ final class UpstreamParitySyncTests: XCTestCase {
         let normalPlugin = PluginListingDTO(packageName: "magpie-plugin-example", name: "Example")
         XCTAssertNil(normalPlugin.effectiveRiskNote)
     }
+
+    func testUpstream7900To7940ParityFields() throws {
+        // f307eba: SettingsDTO.codexAsyncAt (agent.CodexAsyncPoints)
+        let settingsJSON = Data(#"""
+        {
+          "codexAsyncCompact": true,
+          "codexAsyncAt": {
+            "model": "relay/big",
+            "async": 650000,
+            "normal": 272000,
+            "late": true,
+            "use": 19,
+            "small": 272000,
+            "smallAt": 51680,
+            "own": "features.async_compaction"
+          }
+        }
+        """#.utf8)
+        let settings = try JSONDecoder().decode(SettingsDTO.self, from: settingsJSON)
+        let points = try XCTUnwrap(settings.codexAsyncAt)
+        XCTAssertEqual(points.model, "relay/big")
+        XCTAssertEqual(points.async, 650000)
+        XCTAssertEqual(points.normal, 272000)
+        XCTAssertEqual(points.late, true)
+        XCTAssertEqual(points.use, 19)
+        XCTAssertEqual(points.small, 272000)
+        XCTAssertEqual(points.smallAt, 51680)
+        XCTAssertEqual(points.own, "features.async_compaction")
+
+        // 61e01fa: ProviderDTO.switchNext
+        let providerJSON = Data(#"""
+        {
+          "id": "codex",
+          "name": "Codex",
+          "switchOnly": true,
+          "autoSwitch": true,
+          "switchNext": "soonest"
+        }
+        """#.utf8)
+        let provider = try JSONDecoder().decode(ProviderDTO.self, from: providerJSON)
+        XCTAssertEqual(provider.switchOnly, true)
+        XCTAssertEqual(provider.autoSwitch, true)
+        XCTAssertEqual(provider.switchNext, "soonest")
+
+        // fd6da31: PluginEntryDTO.safeFrom
+        let pluginJSON = Data(#"""
+        {
+          "spec": "@magpie-community/opencode-agy-tui-auth",
+          "name": "agy-tui",
+          "version": "1.2.0",
+          "safeFrom": "1.2.3",
+          "error": "Update required"
+        }
+        """#.utf8)
+        let plugin = try JSONDecoder().decode(PluginEntryDTO.self, from: pluginJSON)
+        XCTAssertEqual(plugin.safeFrom, "1.2.3")
+        XCTAssertEqual(plugin.error, "Update required")
+
+        // 9b309b5: BuiltinPluginDTO.optional & about
+        let builtinJSON = Data(#"""
+        {
+          "id": "skydive",
+          "name": "Skydive",
+          "sub": "Task window",
+          "about": "Optional desktop task window",
+          "optional": true,
+          "on": false
+        }
+        """#.utf8)
+        let builtin = try JSONDecoder().decode(BuiltinPluginDTO.self, from: builtinJSON)
+        XCTAssertEqual(builtin.optional, true)
+        XCTAssertEqual(builtin.about, "Optional desktop task window")
+        XCTAssertEqual(builtin.on, false)
+    }
+
+    func testDecodeUpstreamV018044Additions() throws {
+        // f456da8: SettingsDTO.codexWarmQuiet & claudeWarmQuiet
+        let warmJSON = Data(#"""
+        {
+          "codexWarmQuiet": "01:00-06:00",
+          "claudeWarmQuiet": "00:30-05:30"
+        }
+        """#.utf8)
+        let warmSettings = try JSONDecoder().decode(SettingsDTO.self, from: warmJSON)
+        XCTAssertEqual(warmSettings.codexWarmQuiet, "01:00-06:00")
+        XCTAssertEqual(warmSettings.claudeWarmQuiet, "00:30-05:30")
+
+        // a55393c: GatewayKeyDTO.icon
+        let keyJSON = Data(#"""
+        {
+          "id": "k1",
+          "name": "Cursor Work",
+          "icon": "cursor",
+          "masked": "mp-****abcd"
+        }
+        """#.utf8)
+        let key = try JSONDecoder().decode(GatewayKeyDTO.self, from: keyJSON)
+        XCTAssertEqual(key.id, "k1")
+        XCTAssertEqual(key.name, "Cursor Work")
+        XCTAssertEqual(key.icon, "cursor")
+
+        // 912fd2d: DavSyncStatusDTO.artifactMB
+        let syncJSON = Data(#"""
+        {
+          "on": true,
+          "artifacts": true,
+          "artifactMB": 512
+        }
+        """#.utf8)
+        let sync = try JSONDecoder().decode(DavSyncStatusDTO.self, from: syncJSON)
+        XCTAssertEqual(sync.on, true)
+        XCTAssertEqual(sync.artifacts, true)
+        XCTAssertEqual(sync.artifactMB, 512)
+    }
+
+    func testDecodeUpstreamV018185Additions() throws {
+        // Dynamic routing group, exclude blocklist, dynamic lanes, suggestedClassifier
+        let groupsJSON = Data(#"""
+        {
+          "suggestedClassifier": "typesafe/jev",
+          "groups": [
+            {
+              "id": "dyn-main",
+              "name": "Dynamic Main",
+              "routing": "dynamic",
+              "exclude": ["openai/gpt-3.5-*"],
+              "dynamic": {
+                "goal": "balanced",
+                "floor": "workhorse",
+                "noEscalate": false,
+                "noOffload": true
+              },
+              "dynamicLanes": {
+                "goal": "balanced",
+                "total": 9,
+                "frontier": { "tier": "frontier", "model": "anthropic/claude-opus-4-6", "count": 2, "health": 0.99 },
+                "workhorse": { "tier": "workhorse", "model": "openai/gpt-5.4", "count": 4, "health": 0.97 },
+                "fast": { "tier": "fast", "model": "google/gemini-2.5-flash", "count": 3, "health": 0.98 }
+              }
+            }
+          ]
+        }
+        """#.utf8)
+        let groupsResp = try JSONDecoder().decode(GroupsResponseDTO.self, from: groupsJSON)
+        XCTAssertEqual(groupsResp.suggestedClassifier, "typesafe/jev")
+        let dynGroup = try XCTUnwrap(groupsResp.groups.first)
+        XCTAssertEqual(dynGroup.routing, "dynamic")
+        XCTAssertEqual(dynGroup.exclude, ["openai/gpt-3.5-*"])
+        XCTAssertEqual(dynGroup.dynamic?.floor, "workhorse")
+        XCTAssertEqual(dynGroup.dynamic?.noOffload, true)
+        XCTAssertEqual(dynGroup.dynamicLanes?.total, 9)
+        XCTAssertEqual(dynGroup.dynamicLanes?.frontier?.model, "anthropic/claude-opus-4-6")
+
+        // Gateway dynamic decision & sliding-window weighed fields & session-trace response
+        let sessionTraceJSON = Data(#"""
+        {
+          "cut": true,
+          "routes": [
+            {
+              "id": 42,
+              "model": "group/dyn-main",
+              "dynamic": {
+                "goal": "quality",
+                "phase": "main",
+                "pickedTier": "frontier",
+                "pickedModel": "anthropic/claude-opus-4-6",
+                "probe": true,
+                "top": [
+                  { "model": "anthropic/claude-opus-4-6", "tier": "frontier", "total": 0.94, "quality": 0.98 }
+                ]
+              },
+              "order": [
+                {
+                  "id": "seat-1",
+                  "windowFull": 100,
+                  "windowMinutes": 180,
+                  "windowFree": "2027-01-01T12:00:00Z"
+                }
+              ]
+            }
+          ]
+        }
+        """#.utf8)
+        let traceResp = try JSONDecoder().decode(GatewaySessionTraceResponseDTO.self, from: sessionTraceJSON)
+        XCTAssertEqual(traceResp.cut, true)
+        XCTAssertEqual(traceResp.routes.first?.dynamic?.probe, true)
+        XCTAssertEqual(traceResp.routes.first?.dynamic?.top?.first?.total, 0.94)
+        XCTAssertEqual(traceResp.routes.first?.order?.first?.windowFull, 100)
+        XCTAssertEqual(traceResp.routes.first?.order?.first?.windowMinutes, 180)
+        XCTAssertEqual(traceResp.routes.first?.order?.first?.windowFree, "2027-01-01T12:00:00Z")
+
+        // Provider sliding-window limits
+        let providerJSON = Data(#"""
+        {
+          "id": "relay-a",
+          "name": "Relay A",
+          "windowRequests": 200,
+          "windowMinutes": 360
+        }
+        """#.utf8)
+        let provider = try JSONDecoder().decode(ProviderDTO.self, from: providerJSON)
+        XCTAssertEqual(provider.windowRequests, 200)
+        XCTAssertEqual(provider.windowMinutes, 360)
+
+        var saveReq = ProviderSaveRequest(id: "relay-a", isNew: false)
+        saveReq.windowRequests = 120
+        saveReq.windowMinutes = 60
+        let encodedSave = try JSONEncoder().encode(saveReq)
+        let saveObj = try XCTUnwrap(try JSONSerialization.jsonObject(with: encodedSave) as? [String: Any])
+        XCTAssertEqual(saveObj["windowRequests"] as? Int, 120)
+        XCTAssertEqual(saveObj["windowMinutes"] as? Int, 60)
+
+        // Plugin searches & Library shownTools & skill-repos
+        let pluginJSON = Data(#"""
+        {
+          "spec": "magpie-search-demo",
+          "searches": ["demo-search"]
+        }
+        """#.utf8)
+        let plugin = try JSONDecoder().decode(PluginEntryDTO.self, from: pluginJSON)
+        XCTAssertEqual(plugin.searches, ["demo-search"])
+
+        let serverJSON = Data(#"""
+        {
+          "name": "github",
+          "transport": "stdio",
+          "shownTools": ["search_code", "get_file"]
+        }
+        """#.utf8)
+        let server = try JSONDecoder().decode(LibraryServerDTO.self, from: serverJSON)
+        XCTAssertEqual(server.shownTools, ["search_code", "get_file"])
+
+        let reposJSON = Data(#"""
+        {
+          "items": [
+            { "repo": "yetone/magpie-skills", "stars": 1280, "about": "Official skills", "icon": "github" }
+          ]
+        }
+        """#.utf8)
+        let repos = try JSONDecoder().decode(LibrarySkillReposResponseDTO.self, from: reposJSON)
+        XCTAssertEqual(repos.items.first?.repo, "yetone/magpie-skills")
+        XCTAssertEqual(repos.items.first?.stars, 1280)
+
+        // SettingsDTO warmup boolean & string compatibility
+        let warmBoolJSON = Data(#"""
+        { "codexWarmup": true, "claudeWarmup": false }
+        """#.utf8)
+        let warmBool = try JSONDecoder().decode(SettingsDTO.self, from: warmBoolJSON)
+        XCTAssertEqual(warmBool.codexWarmup, "all")
+        XCTAssertEqual(warmBool.claudeWarmup, "")
+
+        let warmStrJSON = Data(#"""
+        { "codexWarmup": "week", "claudeWarmup": "all" }
+        """#.utf8)
+        let warmStr = try JSONDecoder().decode(SettingsDTO.self, from: warmStrJSON)
+        XCTAssertEqual(warmStr.codexWarmup, "week")
+        XCTAssertEqual(warmStr.claudeWarmup, "all")
+    }
 }

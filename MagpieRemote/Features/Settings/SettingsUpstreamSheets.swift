@@ -609,6 +609,7 @@ struct SettingsCloudSyncSheet: View {
     @State private var usageDays = 90
     @State private var syncSessionTitles = false
     @State private var syncArtifacts = false
+    @State private var artifactMB = 32
     @State private var syncSignIns = false
     @State private var autoMinutes = 30
     @State private var followServer = false
@@ -720,6 +721,26 @@ struct SettingsCloudSyncSheet: View {
                             }
                         }
                         Toggle(String(localized: "同步产物 (Artifacts)"), isOn: $syncArtifacts)
+                        if syncArtifacts, status?.on == true {
+                            Picker(String(localized: "单个页面同步上限"), selection: $artifactMB) {
+                                Text("32 MB").tag(32)
+                                Text("128 MB").tag(128)
+                                Text("512 MB").tag(512)
+                                Text("1 GB").tag(1024)
+                            }
+                            .onChange(of: artifactMB) { oldValue, newValue in
+                                guard oldValue != newValue,
+                                      newValue != (status?.artifactMB ?? 32),
+                                      let client = app.client else { return }
+                                Task {
+                                    if let updated = await viewModel.setDavSyncPageSize(client: client, mb: newValue) {
+                                        applyLoaded(updated)
+                                    } else {
+                                        artifactMB = status?.artifactMB ?? 32
+                                    }
+                                }
+                            }
+                        }
                         if syncArtifacts, let said = status?.artifactsSaid {
                             if let err = said.error, !err.isEmpty {
                                 Text(err).font(.caption2).foregroundStyle(MagpieTheme.red)
@@ -890,6 +911,8 @@ struct SettingsCloudSyncSheet: View {
         usageDays = (s.usageDays == 365 || s.usageDays == -1) ? s.usageDays! : 90
         syncSessionTitles = s.sessionTitles ?? false
         syncArtifacts = s.artifacts ?? false
+        let allowedMB = [32, 128, 512, 1024]
+        artifactMB = allowedMB.contains(s.artifactMB ?? 32) ? (s.artifactMB ?? 32) : 32
         syncSignIns = s.signIns ?? false
         autoMinutes = s.auto ?? 30
         followServer = s.followServer ?? false

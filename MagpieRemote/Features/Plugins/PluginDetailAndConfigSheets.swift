@@ -674,6 +674,21 @@ struct PluginDetailSheet: View {
                 .background(MagpieTheme.redSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
+            if let safeFrom = entry.safeFrom, !safeFrom.isEmpty {
+                HStack(alignment: .top, spacing: 7) {
+                    Image(systemName: "exclamationmark.shield.fill")
+                        .font(.caption)
+                        .foregroundStyle(MagpieTheme.amber)
+                        .padding(.top, 1)
+                    Text(String(localized: "安全提示：当前版本存在已知漏洞，magpie 已暂停向其发送请求，请更新至 \(safeFrom) 或更高版本。"))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(MagpieTheme.amber)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(MagpieTheme.amberSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
             if entry.risk == true {
                 HStack(alignment: .top, spacing: 7) {
                     Image(systemName: "exclamationmark.octagon.fill")

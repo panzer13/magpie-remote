@@ -66,6 +66,12 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
     var off: [String]?
     /// 仅在匹配规则指名时才承接请求的成员模型 ID（`#2101` `provider.Group.RuleOnly`）。
     var ruleOnly: [String]?
+    /// 动态路由或通配符池排除的模型/模式黑名单（`provider.Group.Exclude`，`v0.1.8066` / `v0.1.8079`）。
+    var exclude: [String]?
+    /// 动态路由目标与护栏配置（`provider.Group.Dynamic`，`v0.1.8066`）。
+    var dynamic: GroupDynamicConfigDTO?
+    /// 动态路由当前各虚拟档位（Frontier / Workhorse / Fast）实时领跑者快照（`gateway.DynamicLanesSnapshot`）。
+    var dynamicLanes: GroupDynamicLanesDTO?
     var disabled: Bool?
     var keys: [String]?
     var accounts: [String]?
@@ -102,7 +108,7 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
         case id, ref, name, listedAs, note, members, former, match, matched, placed
         case routing, affinity, classifier, classifierMore, intentSure, classifyPrompt, classifyImage
         case effort, template, rules, pick, review, unlists, sink, noSink, firstToken, patience
-        case off, ruleOnly, disabled, keys, accounts, compact, levels, fast, ultra, speed, standard, noReroute, weights, weightTenths, effortMaps
+        case off, ruleOnly, exclude, dynamic, dynamicLanes, disabled, keys, accounts, compact, levels, fast, ultra, speed, standard, noReroute, weights, weightTenths, effortMaps
         case family, redact, seen, auto, hidden, ready, holds, offers, shared, picked, decides
         case memberInfo, patterns, routedAt, context, classifierFailed, deciding, corrections
     }
@@ -139,6 +145,9 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
         self.patience = try? c.decodeIfPresent(Int.self, forKey: .patience)
         self.off = try? c.decodeIfPresent([String].self, forKey: .off)
         self.ruleOnly = try? c.decodeIfPresent([String].self, forKey: .ruleOnly)
+        self.exclude = try? c.decodeIfPresent([String].self, forKey: .exclude)
+        self.dynamic = try? c.decodeIfPresent(GroupDynamicConfigDTO.self, forKey: .dynamic)
+        self.dynamicLanes = try? c.decodeIfPresent(GroupDynamicLanesDTO.self, forKey: .dynamicLanes)
         self.disabled = try? c.decodeIfPresent(Bool.self, forKey: .disabled)
         self.keys = try? c.decodeIfPresent([String].self, forKey: .keys)
         self.accounts = try? c.decodeIfPresent([String].self, forKey: .accounts)
@@ -441,6 +450,47 @@ struct GroupsResponseDTO: Codable, Sendable {
     var status: GroupShareStatusDTO?
     var updates: [String: GroupShareUpdateDTO]?
     var token: String?
+    /// 创建或切换到 Dynamic 动态路由组时服务端建议的轻量分类器模型 ID（`v0.1.8066`）。
+    var suggestedClassifier: String?
+}
+
+/// 动态路由目标与护栏配置（`provider.DynamicConfig`）。
+struct GroupDynamicConfigDTO: Codable, Sendable, Hashable {
+    var goal: String?
+    var floor: String?
+    var noEscalate: Bool?
+    var noOffload: Bool?
+}
+
+/// 动态路由单个虚拟档位的领跑模型快照（`gateway.DynamicLaneLeader`）。
+struct GroupDynamicLaneLeaderDTO: Codable, Sendable, Hashable, Identifiable {
+    var tier: String
+    var model: String
+    var provider: String?
+    var name: String?
+    var icon: String?
+    var score: Double?
+    var ttftMs: Int64?
+    var tps: Double?
+    var usedPct: Double?
+    var free: Bool?
+    var resting: Bool?
+    var health: Double?
+    var count: Int?
+
+    var id: String { "\(tier):\(model)" }
+}
+
+/// 动态路由三档位实时领跑快照（`gateway.DynamicLanesSnapshot`）。
+struct GroupDynamicLanesDTO: Codable, Sendable, Hashable {
+    var goal: String?
+    var floor: String?
+    var frontier: GroupDynamicLaneLeaderDTO?
+    var workhorse: GroupDynamicLaneLeaderDTO?
+    var fast: GroupDynamicLaneLeaderDTO?
+    var counts: [String: Int]?
+    var total: Int?
+    var at: String?
 }
 
 struct GroupShareStatusDTO: Codable, Sendable, Hashable {
@@ -880,6 +930,7 @@ enum GroupRouting {
         GroupRoutingOption(id: "expiring", label: String(localized: "免费额度先到期")),
         GroupRoutingOption(id: "free-cheap", label: String(localized: "先免费，再最便宜")),
         GroupRoutingOption(id: "fit", label: String(localized: "小上下文优先")),
+        GroupRoutingOption(id: "dynamic", label: String(localized: "动态路由")),
         GroupRoutingOption(id: "manual", label: String(localized: "手动指定"))
     ]
 
@@ -903,6 +954,7 @@ enum GroupRouting {
         case "expiring": return String(localized: "免费额度先到期")
         case "free-cheap": return String(localized: "先免费，再最便宜")
         case "fit": return String(localized: "小上下文优先")
+        case "dynamic": return String(localized: "动态路由")
         case "manual": return String(localized: "手动指定")
         default: return value ?? String(localized: "额度优先")
         }
@@ -923,6 +975,7 @@ enum GroupRouting {
         case "expiring": return String(localized: "先用到期免费")
         case "free-cheap": return String(localized: "先免费再低价")
         case "fit": return String(localized: "小上下文优先")
+        case "dynamic": return String(localized: "动态路由")
         case "manual": return String(localized: "手动指定")
         default: return value ?? String(localized: "额度优先")
         }
@@ -943,6 +996,7 @@ enum GroupRouting {
         case "expiring": return "hourglass"
         case "free-cheap": return "gift.circle.fill"
         case "fit": return "arrow.down.right.and.arrow.up.left"
+        case "dynamic": return "sparkles"
         case "manual": return "hand.point.up.left.fill"
         default: return "arrow.triangle.branch"
         }
@@ -963,6 +1017,7 @@ enum GroupRouting {
         case "expiring": return String(localized: "优先消耗即将到期的免费或试用额度账号。")
         case "free-cheap": return String(localized: "先消耗即将到期的免费额度，用尽后再按单价从低到高使用付费成员。")
         case "fit": return String(localized: "小上下文优先：按本次请求体积选择能装下的最小上下文窗口成员，为长对话留出大窗口。")
+        case "dynamic": return String(localized: "动态路由：按 Arena 能力分档、实时延迟健康度、额度节奏与缓存命中自动选型并支持故障升档。")
         case "manual": return String(localized: "始终只走手动选定的那一个成员。")
         default: return String(localized: "默认路由与容灾备份。")
         }

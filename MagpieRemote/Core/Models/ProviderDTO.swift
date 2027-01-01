@@ -222,6 +222,9 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     /// 图片长边缩放像素上限（`Provider.ImageSide`）。
     var imageSide: Int?
     var maxRPM: Int?
+    /// 每个密钥或账号在滚动时间窗口内的请求上限（`provider.Provider.WindowRequests` / `WindowMinutes`，`v0.1.8172`）。
+    var windowRequests: Int?
+    var windowMinutes: Int?
     var maxImages: [String: Int]?
     /// 绘图模型计数（已排除隐藏项）与视频模型列表/名称/隐藏项。
     var draws: Int?
@@ -272,6 +275,8 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var agentChoices: [AgentAccountChoiceDTO]?
     /// agy CLI 仅切换模式下的自动低配额切换开关及等待状态。
     var autoSwitch: Bool?
+    /// 仅切换模式下优先切换目标（`""` 为列表顺序，`"soonest"` 为周额度最先重置优先）。
+    var switchNext: String?
     var agyWait: AgyWaitDTO?
     /// AWS Bedrock / Volcengine / Tencent 访问密钥状态。
     var accessKey: AccessKeyDTO?
@@ -1307,6 +1312,8 @@ struct ProviderSaveRequest: Encodable, Sendable {
     var noQueue: Bool? = nil
     var imageSide: Int? = nil
     var maxRPM: Int? = nil
+    var windowRequests: Int? = nil
+    var windowMinutes: Int? = nil
     var priceRate: Double? = nil
     var topUpRate: Double? = nil
     var connectAgents: Bool? = nil
@@ -1379,7 +1386,7 @@ struct ProviderSaveRequest: Encodable, Sendable {
         case id, name, displayName, preset, key, chat, responses, anthropic, gemini, baseAPI
         case isNew = "new"
         case searches, unredacted, models, proxy, routing, affinity, sink
-        case useFirst, noStandIn, maxConcurrency, queueLimit, queueWait, noQueue, imageSide, maxRPM
+        case useFirst, noStandIn, maxConcurrency, queueLimit, queueWait, noQueue, imageSide, maxRPM, windowRequests, windowMinutes
         case priceRate, topUpRate, connectAgents, reportAgents, from
         case unlisted, hideGrouped, noModels, bestInFamily, listOff
         case headers, extraBody, replyHeaders, passHeaders
@@ -1423,6 +1430,8 @@ struct ProviderSaveRequest: Encodable, Sendable {
         try c.encodeIfPresent(noQueue, forKey: .noQueue)
         try c.encodeIfPresent(imageSide, forKey: .imageSide)
         try c.encodeIfPresent(maxRPM, forKey: .maxRPM)
+        try c.encodeIfPresent(windowRequests, forKey: .windowRequests)
+        try c.encodeIfPresent(windowMinutes, forKey: .windowMinutes)
         try c.encodeIfPresent(priceRate, forKey: .priceRate)
         try c.encodeIfPresent(topUpRate, forKey: .topUpRate)
         try c.encodeIfPresent(connectAgents, forKey: .connectAgents)

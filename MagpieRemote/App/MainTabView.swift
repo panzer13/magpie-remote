@@ -14,6 +14,7 @@ enum AppPage: String, Hashable, CaseIterable, Identifiable {
     case usage
     case masking
     case plugins
+    case pluginPages
     case settings
     case about
     case more
@@ -32,6 +33,7 @@ enum AppPage: String, Hashable, CaseIterable, Identifiable {
         case .usage: return String(localized: "用量统计")
         case .masking: return String(localized: "脱敏规则")
         case .plugins: return String(localized: "扩展插件")
+        case .pluginPages: return String(localized: "插件页面")
         case .settings: return String(localized: "客户端设置")
         case .about: return String(localized: "关于")
         case .more: return String(localized: "更多")
@@ -50,6 +52,7 @@ enum AppPage: String, Hashable, CaseIterable, Identifiable {
         case .usage: return String(localized: "用量")
         case .masking: return String(localized: "脱敏")
         case .plugins: return String(localized: "插件")
+        case .pluginPages: return String(localized: "插件页")
         case .settings: return String(localized: "设置")
         case .about: return String(localized: "关于")
         case .more: return String(localized: "更多")
@@ -68,6 +71,7 @@ enum AppPage: String, Hashable, CaseIterable, Identifiable {
         case .usage: return String(localized: "消耗与配额走势")
         case .masking: return String(localized: "敏感数据过滤")
         case .plugins: return String(localized: "扩展插件与市场")
+        case .pluginPages: return String(localized: "插件扩展页与设置")
         case .settings: return String(localized: "服务器与偏好设置")
         case .about: return String(localized: "版本、致谢与隐私")
         case .more: return String(localized: "全部页面与系统设置")
@@ -86,6 +90,7 @@ enum AppPage: String, Hashable, CaseIterable, Identifiable {
         case .usage: return "chart.bar.xaxis"
         case .masking: return "shield.lefthalf.filled"
         case .plugins: return "puzzlepiece.extension"
+        case .pluginPages: return "rectangle.on.rectangle"
         case .settings: return "gearshape"
         case .about: return "info.circle"
         case .more: return "ellipsis.circle.fill"
@@ -104,6 +109,7 @@ enum AppPage: String, Hashable, CaseIterable, Identifiable {
         case .usage: return [Color(hex: "10b981"), Color(hex: "059669")]
         case .masking: return [Color(hex: "14b8a6"), Color(hex: "0d9488")]
         case .plugins: return [Color(hex: "ec4899"), Color(hex: "db2777")]
+        case .pluginPages: return [Color(hex: "a855f7"), Color(hex: "7c3aed")]
         case .settings: return [Color(hex: "64748b"), Color(hex: "334155")]
         case .about: return [MagpieTheme.accent, MagpieTheme.purple]
         case .more: return [MagpieTheme.accent, MagpieTheme.purple]
@@ -128,6 +134,7 @@ enum AppPage: String, Hashable, CaseIterable, Identifiable {
         case .usage: UsageView()
         case .masking: MaskingView()
         case .plugins: PluginsView()
+        case .pluginPages: PluginPagesView()
         case .settings: SettingsView()
         case .about: AboutView()
         case .more: MoreView()
@@ -219,7 +226,7 @@ struct MainTabView: View {
 
     @State private var tabStore = TabStore.shared
     @State private var compactSelection: AppPage = MainTabView.initialPage
-    @State private var regularSelection: AppPage = MainTabView.initialPage
+    @State private var regularSelection: MainTabSidebarItem = .page(MainTabView.initialPage)
     @State private var showingCustomizationSheet = false
 
     /// DEBUG 联调：`MAGPIE_DEV_TAB=providers` 等直接打开某页用于截图核对。
@@ -247,7 +254,7 @@ struct MainTabView: View {
             if horizontalSizeClass == .compact {
                 compactTabs
             } else {
-                regularTabs
+                RegularSidebarTabView(selection: $regularSelection)
             }
         }
         .sheet(isPresented: $showingCustomizationSheet) {
@@ -270,85 +277,33 @@ struct MainTabView: View {
         )
         .ignoresSafeArea()
     }
+}
 
-    // MARK: - iPad / 大屏
-    private var regularTabs: some View {
-        TabView(selection: $regularSelection) {
-            TabSection(String(localized: "工作台")) {
-                Tab(value: AppPage.agents) {
-                    AgentsView()
-                } label: {
-                    Label(String(localized: "Agents"), systemImage: "terminal")
-                }
+private enum MainTabSidebarItem: Hashable {
+    case page(AppPage)
+    case pluginPage(String)
+}
 
-                Tab(value: AppPage.sessions) {
-                    SessionsView()
-                } label: {
-                    Label(String(localized: "会话"), systemImage: "bubble.left.and.bubble.right")
-                }
+/// 独立的 iPad / 大屏侧栏容器，避免将大型 `TabView` 泛型树内联进 `MainTabView.Body`。
+private struct RegularSidebarTabView: View {
+    @Environment(AppModel.self) private var app
+    @Binding var selection: MainTabSidebarItem
 
-                Tab(value: AppPage.library) {
-                    LibraryView()
-                } label: {
-                    Label(String(localized: "知识库"), systemImage: "books.vertical")
-                }
-            }
+    var body: some View {
+        TabView(selection: $selection) {
+            workspaceSection
+            modelsSection
+            insightsSection
+            extensionsSection
+            dynamicPluginPagesSection
 
-            TabSection(String(localized: "模型与路由")) {
-                Tab(value: AppPage.providers) {
-                    ProvidersView()
-                } label: {
-                    Label(String(localized: "模型"), systemImage: "key.radiowaves.forward")
-                }
-
-                Tab(value: AppPage.routing) {
-                    RoutingView()
-                } label: {
-                    Label(String(localized: "路由"), systemImage: "arrow.triangle.branch")
-                }
-
-                Tab(value: AppPage.groups) {
-                    GroupsView()
-                } label: {
-                    Label(String(localized: "路由组"), systemImage: "square.3.layers.3d")
-                }
-
-                Tab(value: AppPage.gateway) {
-                    GatewayView()
-                } label: {
-                    Label(String(localized: "网关"), systemImage: "server.rack")
-                }
-            }
-
-            TabSection(String(localized: "洞察与安全")) {
-                Tab(value: AppPage.usage) {
-                    UsageView()
-                } label: {
-                    Label(String(localized: "用量"), systemImage: "chart.bar.xaxis")
-                }
-
-                Tab(value: AppPage.masking) {
-                    MaskingView()
-                } label: {
-                    Label(String(localized: "脱敏"), systemImage: "shield.lefthalf.filled")
-                }
-            }
-
-            TabSection(String(localized: "扩展")) {
-                Tab(value: AppPage.plugins) {
-                    PluginsView()
-                } label: {
-                    Label(String(localized: "插件"), systemImage: "puzzlepiece.extension")
-                }
-            }
-
-            Tab(value: AppPage.settings) {
+            Tab(value: MainTabSidebarItem.page(.settings)) {
                 SettingsView()
             } label: {
                 Label(String(localized: "设置"), systemImage: "gearshape")
             }
 
-            Tab(value: AppPage.about) {
+            Tab(value: MainTabSidebarItem.page(.about)) {
                 AboutView()
             } label: {
                 Label(String(localized: "关于"), systemImage: "info.circle")
@@ -357,6 +312,114 @@ struct MainTabView: View {
         .tabViewStyle(.sidebarAdaptable)
         .tint(MagpieTheme.accent)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .onChange(of: app.pluginPages) { _, pages in
+            if case .pluginPage(let id) = selection,
+               !pages.contains(where: { $0.id == id }) {
+                selection = .page(.pluginPages)
+            }
+        }
+    }
+
+    @TabContentBuilder<MainTabSidebarItem>
+    private var workspaceSection: some TabContent<MainTabSidebarItem> {
+        TabSection(String(localized: "工作台")) {
+            Tab(value: MainTabSidebarItem.page(.agents)) {
+                AgentsView()
+            } label: {
+                Label(String(localized: "Agents"), systemImage: "terminal")
+            }
+
+            Tab(value: MainTabSidebarItem.page(.sessions)) {
+                SessionsView()
+            } label: {
+                Label(String(localized: "会话"), systemImage: "bubble.left.and.bubble.right")
+            }
+
+            Tab(value: MainTabSidebarItem.page(.library)) {
+                LibraryView()
+            } label: {
+                Label(String(localized: "知识库"), systemImage: "books.vertical")
+            }
+        }
+    }
+
+    @TabContentBuilder<MainTabSidebarItem>
+    private var modelsSection: some TabContent<MainTabSidebarItem> {
+        TabSection(String(localized: "模型与路由")) {
+            Tab(value: MainTabSidebarItem.page(.providers)) {
+                ProvidersView()
+            } label: {
+                Label(String(localized: "模型"), systemImage: "key.radiowaves.forward")
+            }
+
+            Tab(value: MainTabSidebarItem.page(.routing)) {
+                RoutingView()
+            } label: {
+                Label(String(localized: "路由"), systemImage: "arrow.triangle.branch")
+            }
+
+            Tab(value: MainTabSidebarItem.page(.groups)) {
+                GroupsView()
+            } label: {
+                Label(String(localized: "路由组"), systemImage: "square.3.layers.3d")
+            }
+
+            Tab(value: MainTabSidebarItem.page(.gateway)) {
+                GatewayView()
+            } label: {
+                Label(String(localized: "网关"), systemImage: "server.rack")
+            }
+        }
+    }
+
+    @TabContentBuilder<MainTabSidebarItem>
+    private var insightsSection: some TabContent<MainTabSidebarItem> {
+        TabSection(String(localized: "洞察与安全")) {
+            Tab(value: MainTabSidebarItem.page(.usage)) {
+                UsageView()
+            } label: {
+                Label(String(localized: "用量"), systemImage: "chart.bar.xaxis")
+            }
+
+            Tab(value: MainTabSidebarItem.page(.masking)) {
+                MaskingView()
+            } label: {
+                Label(String(localized: "脱敏"), systemImage: "shield.lefthalf.filled")
+            }
+        }
+    }
+
+    @TabContentBuilder<MainTabSidebarItem>
+    private var extensionsSection: some TabContent<MainTabSidebarItem> {
+        TabSection(String(localized: "扩展")) {
+            Tab(value: MainTabSidebarItem.page(.plugins)) {
+                PluginsView()
+            } label: {
+                Label(String(localized: "插件"), systemImage: "puzzlepiece.extension")
+            }
+
+            Tab(value: MainTabSidebarItem.page(.pluginPages)) {
+                PluginPagesView()
+            } label: {
+                Label(String(localized: "插件页面"), systemImage: "rectangle.on.rectangle")
+            }
+        }
+    }
+
+    @TabContentBuilder<MainTabSidebarItem>
+    private var dynamicPluginPagesSection: some TabContent<MainTabSidebarItem> {
+        if !app.pluginPages.isEmpty {
+            TabSection(String(localized: "已启用插件页")) {
+                ForEach(app.pluginPages) { page in
+                    Tab(value: MainTabSidebarItem.pluginPage(page.id)) {
+                        PluginPageSidebarDetailView(page: page)
+                    } label: {
+                        Label(page.displayTitle, systemImage: "puzzlepiece.extension")
+                    }
+                }
+            }
+            .defaultVisibility(.visible, for: .sidebar)
+        }
     }
 }
 

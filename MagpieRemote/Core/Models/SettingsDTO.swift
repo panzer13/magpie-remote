@@ -278,12 +278,22 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     var codexClient: String?
     var codexOpen: String?
     var codexWarmAt: String?
+    /// Codex 窗口重置预热开关/模式（兼容旧版布尔值 `true`→`"all"`/`false`→`""` 与字符串 `""`/`"week"`/`"all"`，`v0.1.8080`）。
+    var codexWarmup: String?
+    /// Claude Code 窗口重置预热开关/模式（兼容旧版布尔值与字符串，`v0.1.8080`）。
+    var claudeWarmup: String?
+    /// Codex 窗口重置预热的静默时段（如 `"01:00-06:00"`，空为关闭，`f456da8`）。
+    var codexWarmQuiet: String?
+    /// Claude Code 窗口重置预热的静默时段（如 `"01:00-06:00"`，空为关闭，`f456da8`）。
+    var claudeWarmQuiet: String?
     var codexWarmed: String?
     var claudeWarmed: String?
     var claudeWarmAtOf: [String: String]?
     var codexImages: String?
     var orcaCodexAsTUI: Bool?
     var codexAsyncApp: Bool?
+    /// Codex 后台与常规压缩触发点诊断（`agent.CodexAsyncPoints`，仅开启后台压缩时返回）。
+    var codexAsyncAt: CodexAsyncPointsDTO?
     var claudeCodeNoDownload: Bool?
     var claudeCodeKept: Bool?
     var pickerTiersHidden: [String]?
@@ -659,12 +669,17 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         self.codexClient = try? container.decodeIfPresent(String.self, forKey: .codexClient)
         self.codexOpen = try? container.decodeIfPresent(String.self, forKey: .codexOpen)
         self.codexWarmAt = try? container.decodeIfPresent(String.self, forKey: .codexWarmAt)
+        self.codexWarmup = Self.decodeWarmup(from: container, forKey: .codexWarmup)
+        self.claudeWarmup = Self.decodeWarmup(from: container, forKey: .claudeWarmup)
+        self.codexWarmQuiet = try? container.decodeIfPresent(String.self, forKey: .codexWarmQuiet)
+        self.claudeWarmQuiet = try? container.decodeIfPresent(String.self, forKey: .claudeWarmQuiet)
         self.codexWarmed = try? container.decodeIfPresent(String.self, forKey: .codexWarmed)
         self.claudeWarmed = try? container.decodeIfPresent(String.self, forKey: .claudeWarmed)
         self.claudeWarmAtOf = try? container.decodeIfPresent([String: String].self, forKey: .claudeWarmAtOf)
         self.codexImages = try? container.decodeIfPresent(String.self, forKey: .codexImages)
         self.orcaCodexAsTUI = try? container.decodeIfPresent(Bool.self, forKey: .orcaCodexAsTUI)
         self.codexAsyncApp = try? container.decodeIfPresent(Bool.self, forKey: .codexAsyncApp)
+        self.codexAsyncAt = try? container.decodeIfPresent(CodexAsyncPointsDTO.self, forKey: .codexAsyncAt)
         self.claudeCodeNoDownload = try? container.decodeIfPresent(Bool.self, forKey: .claudeCodeNoDownload)
         self.claudeCodeKept = try? container.decodeIfPresent(Bool.self, forKey: .claudeCodeKept)
         self.pickerTiersHidden = try? container.decodeIfPresent([String].self, forKey: .pickerTiersHidden)
@@ -776,7 +791,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case mcpTelemetry, contextCap, contextCapAll, pluginPagesFolded, agentsHere, gatewayOn, gatewayWhy, gatewayPaused
         case codexAsyncCompact, codexAsyncCompactPercent, codexAutoReset, codexResetLead, codexServiceTier
         case codexTitles, codexDescriptions, codexPredictions, codexSmallModel, codexAutoReview, codexClient, codexOpen
-        case codexWarmAt, codexWarmed, claudeWarmed, claudeWarmAtOf, codexImages, orcaCodexAsTUI, codexAsyncApp
+        case codexWarmAt, codexWarmup, claudeWarmup, codexWarmQuiet, claudeWarmQuiet, codexWarmed, claudeWarmed, claudeWarmAtOf, codexImages, orcaCodexAsTUI, codexAsyncApp, codexAsyncAt
         case claudeCodeNoDownload, claudeCodeKept, pickerTiersHidden
         case codexUsers, claudeUsers, desktopIsolatedClaude, desktopLongest
         case usageAlert, balanceAlert, resetReminder, turnDoneAlert, maskAlert, dingtalkSet, serverChanSet, ntfyServer, ntfySet, ntfyTokenSet, notifyProblem
@@ -787,6 +802,16 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case workbuddy, workbuddyCheckin, workbuddyCheckins, traeCheckin, traeCheckins
         case minimaxCheckin, minimaxCheckins, qoder, qoderCheckin, qoderCheckins
         case checkinAt, checkinAtOf, checkinOff, checkinAllOff, checkinAllOffBy, checkinAccounts, checkinPlugins, checkinRelays, pluginCheckins, relayCheckins
+    }
+
+    private static func decodeWarmup(from container: KeyedDecodingContainer<CodingKeys>, forKey key: CodingKeys) -> String? {
+        if let str = try? container.decodeIfPresent(String.self, forKey: key) {
+            return str
+        }
+        if let flag = try? container.decodeIfPresent(Bool.self, forKey: key) {
+            return flag ? "all" : ""
+        }
+        return nil
     }
 }
 
@@ -1441,6 +1466,18 @@ struct SkydivePrefsDTO: Codable, Sendable, Hashable {
     var folder: String?
     var seeComposer: Bool?
     var shortcut: String?
+}
+
+/// Codex 后台与常规压缩触发点（`agent.CodexAsyncPoints`）。
+struct CodexAsyncPointsDTO: Codable, Sendable, Hashable {
+    var model: String?
+    var async: Int?
+    var normal: Int?
+    var late: Bool?
+    var use: Int?
+    var small: Int?
+    var smallAt: Int?
+    var own: String?
 }
 
 /// 泛型宽容包装器，用于安全吞掉任意类型的未知数组元素

@@ -568,6 +568,7 @@ struct PluginsInstalledSection: View {
 struct PluginsBuiltinAndPagesSection: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
+    @State private var activeWebTarget: PluginPageTarget?
 
     var viewModel: PluginsViewModel
 
@@ -575,6 +576,9 @@ struct PluginsBuiltinAndPagesSection: View {
         VStack(alignment: .leading, spacing: 18) {
             builtinsGroup
             pagesAndPanelsGroup
+        }
+        .sheet(item: $activeWebTarget) { target in
+            PluginPageWebSheet(target: target)
         }
     }
 
@@ -753,10 +757,16 @@ struct PluginsBuiltinAndPagesSection: View {
                                     }
                                 }
                                 Spacer()
+                                PluginActionPill(title: String(localized: "打开"), icon: "macwindow", style: .hairline) {
+                                    activeWebTarget = PluginPageTarget(page: page)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                            .contextMenu {
                                 if let base = app.activeURL,
-                                   let targetURL = URL(string: page.url, relativeTo: base) {
-                                    PluginActionPill(title: String(localized: "打开"), icon: "arrow.up.forward", style: .hairline) {
-                                        openURL(targetURL)
+                                   let targetURL = PluginPageURLHelper.sameOriginURL(from: page.url, relativeTo: base) {
+                                    Button { openURL(targetURL) } label: {
+                                        Label(String(localized: "在浏览器中打开"), systemImage: "safari")
                                     }
                                 }
                             }
@@ -790,10 +800,16 @@ struct PluginsBuiltinAndPagesSection: View {
                                         .lineLimit(1)
                                 }
                                 Spacer()
+                                PluginActionPill(title: String(localized: "打开"), icon: "macwindow", style: .hairline) {
+                                    activeWebTarget = PluginPageTarget(panel: panel)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                            .contextMenu {
                                 if let base = app.activeURL,
-                                   let targetURL = URL(string: panel.url, relativeTo: base) {
-                                    PluginActionPill(title: String(localized: "打开"), icon: "arrow.up.forward", style: .hairline) {
-                                        openURL(targetURL)
+                                   let targetURL = PluginPageURLHelper.sameOriginURL(from: panel.url, relativeTo: base) {
+                                    Button { openURL(targetURL) } label: {
+                                        Label(String(localized: "在浏览器中打开"), systemImage: "safari")
                                     }
                                 }
                             }

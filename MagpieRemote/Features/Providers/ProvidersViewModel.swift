@@ -547,6 +547,10 @@ final class ProvidersViewModel {
         await simpleAction(client: client, path: "/api/provider/autoswitch", body: ["id": id, "autoSwitch": autoSwitch])
     }
 
+    func setSwitchNext(client: MagpieAPIClient, id: String, switchNext: String) async {
+        await simpleAction(client: client, path: "/api/provider/switchnext", body: ["id": id, "switchNext": switchNext])
+    }
+
     func setAgentAccount(client: MagpieAPIClient, id: String, agent: String, account: String) async {
         await simpleAction(
             client: client,

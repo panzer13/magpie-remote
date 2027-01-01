@@ -34,6 +34,34 @@
 - **流畅跟手** — `@Observable` 单向数据流配合分层渲染，120Hz ProMotion 下长列表滚动依然稳定。
 - **安全纯净** — 零第三方依赖；Web Key 与密码保存在系统 Keychain，网络访问仅用原生 `URLSession`。
 
+## v0.7.5 更新速览
+
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.8045` → `v0.1.8185`**（自 `v0.1.8044`，共 141 个正式 Release / 303 个提交）：
+
+- **动态路由与模型黑名单（`dynamic` / `exclude`）**：新增 `dynamic` 路由策略、`GroupDTO.exclude`、`GroupDynamicConfigDTO`、`GroupDynamicLanesDTO`（组详情页展示 Frontier / Workhorse / Fast 三档实时领跑模型）、`GroupsResponseDTO.suggestedClassifier`、`GatewayRouteDTO.dynamic` 与 `GET /api/gateway/session-trace`。
+- **滚动时间窗口限额（`windowRequests` / `windowMinutes`）**：`ProviderDTO`、`ProviderSaveRequest` 与供应商详情页新增最长 7 天的滚动窗口请求上限配置，`GatewayWeighedDTO` 同步支持 `windowFull`、`windowMinutes` 与 `windowFree`。
+- **资料库技能仓库搜索、MCP 工具固定与指令吸收**：接入 `GET /api/library/market/skill-repos`（`LibrarySkillRepoDTO`）、`LibraryServerDTO.shownTools` / `POST /api/library/servers/tools-shown` 与 `takeInstructions`（`POST /api/library/instructions/save`）。
+- **插件、云端同步与预热兼容**：`PluginEntryDTO` 新增 `searches`，插件卸载支持可选 `all` 清空配置，云端同步新增 `forgetDavSyncPicks`（`POST /api/davsync/forget-picks`），`SettingsDTO.codexWarmup` / `claudeWarmup` 兼容布尔值与字符串反序列化。
+
+## v0.7.4 更新速览
+
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7941` → `v0.1.8044`**（自 `v0.1.7940`，包含 100 个正式 Release `v0.1.7941`–`v0.1.8041` 及 3 个 Tag `v0.1.8042`–`v0.1.8044`，共 155 个提交）：
+
+- **网关密钥自定义图标（`icon-key`）**：`GatewayKeyDTO` 新增 `icon` 字段，密钥列表支持在名称前展示自定义图标，并在 `GatewayViewModel` 接入 `POST /api/caller-keys/icon-key`。
+- **云端同步 Artifacts 大小上限（`artifactMB`）**：`DavSyncStatusDTO` 新增 `artifactMB` 字段，云端同步设置新增 `32 MB` / `128 MB` / `512 MB` / `1 GB` 选择器（`POST /api/davsync/page-size`）。
+- **预热静默时段字段（`codexWarmQuiet` / `claudeWarmQuiet`）**：`SettingsDTO` 新增 Codex 与 Claude Code 的窗口重置预热静默时段字段。
+- **Langfuse Cloud 日本区域**：OTLP 设置页新增 `EU`、`US`、`Japan`（`https://jp.cloud.langfuse.com/api/public/otel`）区域快捷填充按钮。
+- **用量与账本分页响应精简**：`/api/usage` 概览请求附带 `sessions=0`，`/api/usage/requests` 翻页请求附带 `chart=0`，降低响应体积。
+
+## v0.7.3 更新速览
+
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7900` → `v0.1.7940`**（自 `v0.1.7899`，共 39 个正式 Release / 113 个提交）：
+
+- **Codex 压缩触发点模型（`codexAsyncAt`）**：新增 `CodexAsyncPointsDTO` 与 `SettingsDTO.codexAsyncAt`，兼容后台/常规压缩触发点、推荐百分比与配置覆盖来源字段。
+- **仅切换模式换号顺序（`switchNext`）**：`ProviderDTO` 新增 `switchNext` 并接入 `POST /api/provider/switchnext`，Codex / Claude 仅切换模式下支持在「列表顺序」与「最先重置」之间切换。
+- **插件漏洞安全版本提示（`safeFrom`）**：`PluginEntryDTO` 新增 `safeFrom`，插件详情页在存在漏洞且已暂停转发请求时显示升级提醒横幅。
+- **可选内置插件元数据（`optional` / `about`）**：`BuiltinPluginDTO` 补齐 `optional` 与 `about` 字段，兼容 Skydive 等按需安装的可选内置插件。
+
 ## v0.7.2 更新速览
 
 同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7771` → `v0.1.7899`**（基于已包含 `v0.1.7754`–`v0.1.7770` 的 `v0.7.1`）：

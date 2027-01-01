@@ -122,6 +122,120 @@ enum WhatsNewCatalog {
     static func allReleases() -> [WhatsNewRelease] {
         [
             WhatsNewRelease(
+                version: "0.7.5",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.5")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.7.5-dynamic-routing",
+                        symbolName: "sparkles",
+                        accentColor: .purple,
+                        title: String(localized: "动态路由与模型黑名单"),
+                        summary: String(localized: "同步上游 yetone/magpie v0.1.8045–v0.1.8185（141 个正式 Release，共 303 个提交）：支持 dynamic 路由模式、exclude 模型黑名单、dynamicLanes 三档实时领跑视图，以及会话级 model trace（GET /api/gateway/session-trace）。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.5-window-rate-limit",
+                        symbolName: "timer",
+                        accentColor: .teal,
+                        title: String(localized: "滚动窗口请求限额"),
+                        summary: String(localized: "Provider 详情与保存接口新增 windowRequests / windowMinutes 滚动时间窗口限流（最长 7 天），路由候选明细同步兼容 windowFull、windowMinutes 与 windowFree。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.5-library-skills-mcp",
+                        symbolName: "books.vertical.fill",
+                        accentColor: .blue,
+                        title: String(localized: "技能仓库搜索与 MCP 工具固定"),
+                        summary: String(localized: "资料库接入 GitHub 技能仓库搜索（GET /api/library/market/skill-repos）、MCP 工具固定直曝（shownTools / POST /api/library/servers/tools-shown）以及共享指令吸收（take）。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.5-plugins-sync-warmup",
+                        symbolName: "slider.horizontal.3",
+                        accentColor: .indigo,
+                        title: String(localized: "插件卸载、云端清理与预热兼容"),
+                        summary: String(localized: "插件列表兼容 searches 纯搜索插件标识，卸载支持可选清空配置（all: true）；云端同步新增 forget-picks；SettingsDTO 预热开关兼容布尔值与字符串。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
+                version: "0.7.4",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.4")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.7.4-gateway-key-icon",
+                        symbolName: "key.viewfinder",
+                        accentColor: .indigo,
+                        title: String(localized: "网关密钥自定义图标"),
+                        summary: String(localized: "同步上游 yetone/magpie v0.1.7941–v0.1.8044（100 个正式 Release + 3 个最新 Tag，共 155 个提交）：GatewayKeyDTO 新增 icon 字段，密钥列表展示自定义图标并接入 POST /api/caller-keys/icon-key。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.4-davsync-page-size",
+                        symbolName: "externaldrive.badge.plus",
+                        accentColor: .blue,
+                        title: String(localized: "云端同步 Artifacts 大文件上限"),
+                        summary: String(localized: "DavSyncStatusDTO 新增 artifactMB 字段，云端同步设置接入 POST /api/davsync/page-size，支持选择 32 MB、128 MB、512 MB 或 1 GB 单个页面同步上限。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.4-warmup-quiet-langfuse-jp",
+                        symbolName: "moon.zzz.fill",
+                        accentColor: .purple,
+                        title: String(localized: "预热静默时段与 Langfuse 日本区域"),
+                        summary: String(localized: "SettingsDTO 新增 codexWarmQuiet 与 claudeWarmQuiet 静默时段字段；OTLP 设置新增 Langfuse Cloud EU / US / Japan 区域快捷填充。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.4-usage-payload-light",
+                        symbolName: "bolt.horizontal.fill",
+                        accentColor: .teal,
+                        title: String(localized: "用量概览与账本分页传输精简"),
+                        summary: String(localized: "用量概览请求附带 sessions=0，请求账本翻页加载附带 chart=0，显著减小响应体体积并加快弱网加载。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
+                version: "0.7.3",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.3")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.7.3-codex-async-points",
+                        symbolName: "gauge.with.dots.needle.33percent",
+                        accentColor: .indigo,
+                        title: String(localized: "Codex 压缩触发点模型同步"),
+                        summary: String(localized: "同步上游 yetone/magpie v0.1.7900–v0.1.7940：新增 CodexAsyncPointsDTO 与 SettingsDTO.codexAsyncAt 字段，完整兼容后台与常规压缩触发点及推荐比例信息。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.3-provider-switch-next",
+                        symbolName: "clock.arrow.trianglehead.counterclockwise.rotate.90",
+                        accentColor: .purple,
+                        title: String(localized: "仅切换模式下优先选择最先重置账号"),
+                        summary: String(localized: "ProviderDTO 新增 switchNext 并接入 POST /api/provider/switchnext，Codex / Claude 仅切换登录时可在“列表顺序”与“最先重置”之间切换。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.3-plugin-safe-from",
+                        symbolName: "exclamationmark.shield.fill",
+                        accentColor: .orange,
+                        title: String(localized: "插件漏洞安全版本提示"),
+                        summary: String(localized: "PluginEntryDTO 新增 safeFrom 字段，详情页对已暂停转发请求的存在漏洞版本显示更新提示横幅，引导升级至安全版本。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.3-builtin-optional-about",
+                        symbolName: "puzzlepiece.extension.fill",
+                        accentColor: .teal,
+                        title: String(localized: "可选内置插件元数据兼容"),
+                        summary: String(localized: "BuiltinPluginDTO 新增 optional 与 about 字段，兼容 Skydive 等按需安装的可选内置插件响应结构。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
                 version: "0.7.2",
                 releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.2")!,
                 features: [

@@ -1344,6 +1344,17 @@ final class SettingsViewModel {
         await postDavSync(client: client, action: "usage-days", body: ["days": days])
     }
 
+    /// 设置单个 Artifacts 页面的同步大小上限（`POST /api/davsync/page-size`：`32` / `128` / `512` / `1024` MB，`912fd2d`）。
+    func setDavSyncPageSize(client: MagpieAPIClient, mb: Int) async -> DavSyncStatusDTO? {
+        await postDavSync(client: client, action: "page-size", body: ["mb": mb])
+    }
+
+    /// 移除云端残留的未登录订阅设置（`POST /api/davsync/forget-picks`，`v0.1.8069`）。
+    func forgetDavSyncPicks(client: MagpieAPIClient, ids: [String]) async -> DavSyncStatusDTO? {
+        guard !ids.isEmpty else { return nil }
+        return await postDavSync(client: client, action: "forget-picks", body: ["IDs": ids])
+    }
+
     // MARK: - v0.1.6236 → v0.1.6760 新增设置与诊断接口
 
     /// 供设置弹窗保存成功后回刷 `AppModel.settings`。

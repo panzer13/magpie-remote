@@ -839,6 +839,7 @@ struct GroupPlanPreviewBlock: View {
     private func dependsHint(_ depends: String) -> String {
         switch depends {
         case "fit": return String(localized: "实际顺序随每次请求的上下文长度变化")
+        case "dynamic": return String(localized: "由动态路由按能力分档、健康度与实时延迟选型")
         case "manual": return String(localized: "每条请求固定发往手动指定的成员")
         case "plugin": return String(localized: "实际顺序由路由插件在每次请求时决定")
         default: return depends

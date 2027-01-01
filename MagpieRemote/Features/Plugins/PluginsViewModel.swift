@@ -318,14 +318,18 @@ final class PluginsViewModel {
         }
     }
 
-    func remove(client: MagpieAPIClient, spec: String) async {
+    func remove(client: MagpieAPIClient, spec: String, all: Bool = false) async {
         isOperating = true
         errorMessage = nil
         defer { isOperating = false }
         do {
-            struct RemoveBody: Encodable { var Spec: String }
+            struct RemoveBody: Encodable {
+                var Spec: String
+                var All: Bool?
+            }
+            let body = RemoveBody(Spec: spec, All: all ? true : nil)
             let state: PluginsResponseDTO = try await client.send(
-                .post("/api/plugins/remove", body: RemoveBody(Spec: spec)),
+                .post("/api/plugins/remove", body: body),
                 as: PluginsResponseDTO.self,
                 timeout: 300
             )
@@ -523,15 +527,17 @@ final class PluginsViewModel {
         }
     }
 
-    func loadPages(client: MagpieAPIClient) async {
+    func loadPages(client: MagpieAPIClient, syncTo app: AppModel? = nil) async {
         if let res = try? await client.send(.get("/api/plugin-pages"), as: [PluginPageDTO].self) {
             pluginPages = res
+            app?.syncPluginPages(res)
         }
     }
 
-    func loadPanels(client: MagpieAPIClient) async {
+    func loadPanels(client: MagpieAPIClient, syncTo app: AppModel? = nil) async {
         if let res = try? await client.send(.get("/api/plugin-panels"), as: [PluginPanelDTO].self) {
             pluginPanels = res
+            app?.syncPluginPanels(res)
         }
     }
 
@@ -555,14 +561,14 @@ final class PluginsViewModel {
         }
     }
 
-    func arrangePages(client: MagpieAPIClient, order: [String]) async -> Bool {
+    func arrangePages(client: MagpieAPIClient, order: [String], syncTo app: AppModel? = nil) async -> Bool {
         isOperating = true
         errorMessage = nil
         defer { isOperating = false }
         do {
             struct Body: Encodable { let Order: [String] }
             _ = try await client.sendData(try Endpoint.post("/api/plugin-pages/arrange", body: Body(Order: order)))
-            await loadPages(client: client)
+            await loadPages(client: client, syncTo: app)
             MagpieHaptics.success()
             return true
         } catch {
