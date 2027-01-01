@@ -13,9 +13,9 @@ final class MagpieTLSSessionDelegate: NSObject, URLSessionDelegate, @unchecked S
         self.material = material
     }
 
-    func urlSession(
-        _ session: URLSession,
-        didReceive challenge: URLAuthenticationChallenge,
+    static func handle(
+        challenge: URLAuthenticationChallenge,
+        material: ClientTLSMaterial,
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
         switch challenge.protectionSpace.authenticationMethod {
@@ -47,5 +47,13 @@ final class MagpieTLSSessionDelegate: NSObject, URLSessionDelegate, @unchecked S
         default:
             completionHandler(.performDefaultHandling, nil)
         }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        Self.handle(challenge: challenge, material: material, completionHandler: completionHandler)
     }
 }

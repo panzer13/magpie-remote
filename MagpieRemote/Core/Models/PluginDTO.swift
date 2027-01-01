@@ -488,9 +488,15 @@ struct PluginPageDTO: Codable, Sendable, Identifiable, Hashable {
     var id: String { key.isEmpty ? spec : key }
 
     var displayTitle: String {
-        if let zh = titles?["zh"], !zh.isEmpty { return zh }
-        if !title.isEmpty { return title }
-        return name
+        PluginPageURLHelper.localizedTitle(titles: titles, fallback: title, name: name)
+    }
+
+    func resolvedURL(relativeTo baseURL: URL) -> URL? {
+        PluginPageURLHelper.sameOriginURL(from: url, relativeTo: baseURL)
+    }
+
+    func framedURL(relativeTo baseURL: URL) -> URL? {
+        PluginPageURLHelper.framedURL(from: url, relativeTo: baseURL)
     }
 }
 
@@ -509,8 +515,92 @@ struct PluginPanelDTO: Codable, Sendable, Identifiable, Hashable {
     var id: String { key.isEmpty ? "\(spec)|\(slot)" : key }
 
     var displayTitle: String {
-        if let zh = titles?["zh"], !zh.isEmpty { return zh }
-        if !title.isEmpty { return title }
+        PluginPageURLHelper.localizedTitle(titles: titles, fallback: title, name: name)
+    }
+
+    func resolvedURL(relativeTo baseURL: URL) -> URL? {
+        PluginPageURLHelper.sameOriginURL(from: url, relativeTo: baseURL)
+    }
+
+    func framedURL(relativeTo baseURL: URL) -> URL? {
+        PluginPageURLHelper.framedURL(from: url, relativeTo: baseURL)
+    }
+}
+
+enum PluginPageURLHelper {
+    static func localizedTitle(titles: [String: String]?, fallback: String, name: String) -> String {
+        if let titles, !titles.isEmpty {
+            let preferred = Locale.preferredLanguages.first ?? "en"
+            let base = preferred.split(separator: "-").first.map(String.init) ?? preferred
+            if let exact = titles[preferred], !exact.isEmpty { return exact }
+            if base == "zh", preferred.contains("Hant"), let tw = titles["zh-TW"], !tw.isEmpty { return tw }
+            if let lang = titles[base], !lang.isEmpty { return lang }
+            if let zh = titles["zh"], !zh.isEmpty { return zh }
+        }
+        if !fallback.isEmpty { return fallback }
         return name
+    }
+
+    static func originString(for baseURL: URL) -> String? {
+        guard let comps = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
+              let scheme = comps.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = comps.host?.lowercased(), !host.isEmpty else {
+            return nil
+        }
+        if let port = comps.port {
+            let isDefault = (scheme == "http" && port == 80) || (scheme == "https" && port == 443)
+            return isDefault ? "\(scheme)://\(host)" : "\(scheme)://\(host):\(port)"
+        }
+        return "\(scheme)://\(host)"
+    }
+
+    /// 仅允许解析到当前连接 `baseURL` 同源的 http(s) 地址，防止跳转到外部来源或携带凭据。
+    static func sameOriginURL(from raw: String, relativeTo baseURL: URL) -> URL? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let resolved = URL(string: trimmed, relativeTo: baseURL)?.absoluteURL,
+              let comps = URLComponents(url: resolved, resolvingAgainstBaseURL: false),
+              comps.user == nil,
+              comps.password == nil,
+              let expectedOrigin = originString(for: baseURL),
+              let actualOrigin = originString(for: resolved),
+              expectedOrigin == actualOrigin else {
+            return nil
+        }
+        return resolved
+    }
+
+    /// 附加 `_o=<origin>` 查询参数，匹配上游反代下 CSP 的 `browserOrigin` 校验。
+    static func framedURL(from raw: String, relativeTo baseURL: URL) -> URL? {
+        guard let resolved = sameOriginURL(from: raw, relativeTo: baseURL),
+              let origin = originString(for: baseURL),
+              var comps = URLComponents(url: resolved, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        var items = comps.queryItems ?? []
+        if !items.contains(where: { $0.name == "_o" }) {
+            items.append(URLQueryItem(name: "_o", value: origin))
+        }
+        comps.queryItems = items
+        return comps.url
+    }
+
+    /// 校验外部链接：仅允许无凭据的 http(s) 且非当前服务端同源地址。
+    static func externalURL(from raw: String, excludingOriginOf baseURL: URL) -> URL? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 4096,
+              let url = URL(string: trimmed),
+              let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              comps.user == nil,
+              comps.password == nil,
+              let scheme = comps.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let targetOrigin = originString(for: url),
+              let baseOrigin = originString(for: baseURL),
+              targetOrigin != baseOrigin else {
+            return nil
+        }
+        return url
     }
 }

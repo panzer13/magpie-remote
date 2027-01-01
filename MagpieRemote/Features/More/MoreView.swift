@@ -190,6 +190,21 @@ struct MoreView: View {
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(page.colors[0])
             }
+            .overlay(alignment: .topTrailing) {
+                if page == .pluginPages {
+                    let count = app.pluginPages.count + app.pluginPanels.count
+                    if count > 0 {
+                        Text("\(count)")
+                            .font(.system(size: 10, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(MagpieTheme.accent, in: Capsule())
+                            .offset(x: 4, y: -2)
+                    }
+                }
+            }
             .shadow(color: page.colors[0].opacity(0.22), radius: 7, x: 0, y: 3)
 
             Text(page.title)
@@ -228,6 +243,7 @@ enum MorePage: String, Hashable, CaseIterable, Identifiable {
     case usage
     case masking
     case plugins
+    case pluginPages
     case settings
     case about
 
@@ -241,6 +257,7 @@ enum MorePage: String, Hashable, CaseIterable, Identifiable {
         case .usage: return String(localized: "Usage")
         case .masking: return String(localized: "Masking")
         case .plugins: return String(localized: "Plugins")
+        case .pluginPages: return String(localized: "插件页面")
         case .settings: return String(localized: "Settings")
         case .about: return String(localized: "关于")
         }
@@ -258,6 +275,7 @@ enum MorePage: String, Hashable, CaseIterable, Identifiable {
         case .usage: return "chart.bar.xaxis"
         case .masking: return "shield.lefthalf.filled"
         case .plugins: return "puzzlepiece.extension"
+        case .pluginPages: return "rectangle.on.rectangle"
         case .settings: return "gearshape"
         case .about: return "info.circle"
         }
@@ -271,6 +289,7 @@ enum MorePage: String, Hashable, CaseIterable, Identifiable {
         case .usage: return [Color(hex: "10b981"), Color(hex: "059669")]
         case .masking: return [Color(hex: "14b8a6"), Color(hex: "0d9488")]
         case .plugins: return [Color(hex: "ec4899"), Color(hex: "db2777")]
+        case .pluginPages: return [Color(hex: "a855f7"), Color(hex: "7c3aed")]
         case .settings: return [Color(hex: "64748b"), Color(hex: "334155")]
         case .about: return [MagpieTheme.accent, MagpieTheme.purple]
         }
@@ -292,6 +311,8 @@ enum MorePage: String, Hashable, CaseIterable, Identifiable {
             MaskingView()
         case .plugins:
             PluginsView()
+        case .pluginPages:
+            PluginPagesView()
         case .settings:
             SettingsView()
         case .about:
