@@ -94,6 +94,8 @@ struct PluginEntryDTO: Codable, Sendable, Identifiable, Hashable {
     var off: Bool?
     var providers: [String]?
     var tools: [PluginToolDTO]?
+    /// 插件提供的联网搜索 API 名称列表（仅含搜索工具且无供应商时归类为工具插件，`v0.1.8129`）。
+    var searches: [String]?
     var isGateway: Bool?
     var isMiddleware: Bool?
     var isAgent: Bool?
@@ -154,7 +156,7 @@ struct PluginEntryDTO: Codable, Sendable, Identifiable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case spec, name, ownName, version, latest, icon, error, off, providers, tools
+        case spec, name, ownName, version, latest, icon, error, off, providers, tools, searches
         case isGateway, isMiddleware, isAgent, isPage, isPrivacy, hooks, readsSkills
         case packageName = "package", serves, moved, commit, head, named
         case gatewayOnly, middlewareOnly, inMagpieOnly, auto, autoWanted, pinned, idle, risk, riskNote, malware, safeFrom, keysUrl

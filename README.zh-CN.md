@@ -34,6 +34,15 @@
 - **流畅跟手** — `@Observable` 单向数据流配合分层渲染，120Hz ProMotion 下长列表滚动依然稳定。
 - **安全纯净** — 零第三方依赖；Web Key 与密码保存在系统 Keychain，网络访问仅用原生 `URLSession`。
 
+## v0.7.5 更新速览
+
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.8045` → `v0.1.8185`**（自 `v0.1.8044`，共 141 个正式 Release / 303 个提交）：
+
+- **动态路由与模型黑名单（`dynamic` / `exclude`）**：新增 `dynamic` 路由策略、`GroupDTO.exclude`、`GroupDynamicConfigDTO`、`GroupDynamicLanesDTO`（组详情页展示 Frontier / Workhorse / Fast 三档实时领跑模型）、`GroupsResponseDTO.suggestedClassifier`、`GatewayRouteDTO.dynamic` 与 `GET /api/gateway/session-trace`。
+- **滚动时间窗口限额（`windowRequests` / `windowMinutes`）**：`ProviderDTO`、`ProviderSaveRequest` 与供应商详情页新增最长 7 天的滚动窗口请求上限配置，`GatewayWeighedDTO` 同步支持 `windowFull`、`windowMinutes` 与 `windowFree`。
+- **资料库技能仓库搜索、MCP 工具固定与指令吸收**：接入 `GET /api/library/market/skill-repos`（`LibrarySkillRepoDTO`）、`LibraryServerDTO.shownTools` / `POST /api/library/servers/tools-shown` 与 `takeInstructions`（`POST /api/library/instructions/save`）。
+- **插件、云端同步与预热兼容**：`PluginEntryDTO` 新增 `searches`，插件卸载支持可选 `all` 清空配置，云端同步新增 `forgetDavSyncPicks`（`POST /api/davsync/forget-picks`），`SettingsDTO.codexWarmup` / `claudeWarmup` 兼容布尔值与字符串反序列化。
+
 ## v0.7.4 更新速览
 
 同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7941` → `v0.1.8044`**（自 `v0.1.7940`，包含 100 个正式 Release `v0.1.7941`–`v0.1.8041` 及 3 个 Tag `v0.1.8042`–`v0.1.8044`，共 155 个提交）：

@@ -278,6 +278,10 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     var codexClient: String?
     var codexOpen: String?
     var codexWarmAt: String?
+    /// Codex 窗口重置预热开关/模式（兼容旧版布尔值 `true`→`"all"`/`false`→`""` 与字符串 `""`/`"week"`/`"all"`，`v0.1.8080`）。
+    var codexWarmup: String?
+    /// Claude Code 窗口重置预热开关/模式（兼容旧版布尔值与字符串，`v0.1.8080`）。
+    var claudeWarmup: String?
     /// Codex 窗口重置预热的静默时段（如 `"01:00-06:00"`，空为关闭，`f456da8`）。
     var codexWarmQuiet: String?
     /// Claude Code 窗口重置预热的静默时段（如 `"01:00-06:00"`，空为关闭，`f456da8`）。
@@ -665,6 +669,8 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         self.codexClient = try? container.decodeIfPresent(String.self, forKey: .codexClient)
         self.codexOpen = try? container.decodeIfPresent(String.self, forKey: .codexOpen)
         self.codexWarmAt = try? container.decodeIfPresent(String.self, forKey: .codexWarmAt)
+        self.codexWarmup = Self.decodeWarmup(from: container, forKey: .codexWarmup)
+        self.claudeWarmup = Self.decodeWarmup(from: container, forKey: .claudeWarmup)
         self.codexWarmQuiet = try? container.decodeIfPresent(String.self, forKey: .codexWarmQuiet)
         self.claudeWarmQuiet = try? container.decodeIfPresent(String.self, forKey: .claudeWarmQuiet)
         self.codexWarmed = try? container.decodeIfPresent(String.self, forKey: .codexWarmed)
@@ -785,7 +791,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case mcpTelemetry, contextCap, contextCapAll, pluginPagesFolded, agentsHere, gatewayOn, gatewayWhy, gatewayPaused
         case codexAsyncCompact, codexAsyncCompactPercent, codexAutoReset, codexResetLead, codexServiceTier
         case codexTitles, codexDescriptions, codexPredictions, codexSmallModel, codexAutoReview, codexClient, codexOpen
-        case codexWarmAt, codexWarmQuiet, claudeWarmQuiet, codexWarmed, claudeWarmed, claudeWarmAtOf, codexImages, orcaCodexAsTUI, codexAsyncApp, codexAsyncAt
+        case codexWarmAt, codexWarmup, claudeWarmup, codexWarmQuiet, claudeWarmQuiet, codexWarmed, claudeWarmed, claudeWarmAtOf, codexImages, orcaCodexAsTUI, codexAsyncApp, codexAsyncAt
         case claudeCodeNoDownload, claudeCodeKept, pickerTiersHidden
         case codexUsers, claudeUsers, desktopIsolatedClaude, desktopLongest
         case usageAlert, balanceAlert, resetReminder, turnDoneAlert, maskAlert, dingtalkSet, serverChanSet, ntfyServer, ntfySet, ntfyTokenSet, notifyProblem
@@ -796,6 +802,16 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case workbuddy, workbuddyCheckin, workbuddyCheckins, traeCheckin, traeCheckins
         case minimaxCheckin, minimaxCheckins, qoder, qoderCheckin, qoderCheckins
         case checkinAt, checkinAtOf, checkinOff, checkinAllOff, checkinAllOffBy, checkinAccounts, checkinPlugins, checkinRelays, pluginCheckins, relayCheckins
+    }
+
+    private static func decodeWarmup(from container: KeyedDecodingContainer<CodingKeys>, forKey key: CodingKeys) -> String? {
+        if let str = try? container.decodeIfPresent(String.self, forKey: key) {
+            return str
+        }
+        if let flag = try? container.decodeIfPresent(Bool.self, forKey: key) {
+            return flag ? "all" : ""
+        }
+        return nil
     }
 }
 

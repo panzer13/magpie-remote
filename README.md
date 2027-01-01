@@ -34,6 +34,15 @@
 - **Smooth and responsive** — `@Observable` unidirectional data flow with layered rendering; long lists stay stable at 120Hz ProMotion.
 - **Secure and clean** — zero third-party dependencies; Web Keys and passwords live in the system Keychain, and networking uses native `URLSession`.
 
+## v0.7.5 Highlights
+
+Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.8045` → `v0.1.8185`** (from `v0.1.8044`, 141 official releases, 303 commits):
+
+- **Dynamic Routing & Model Blocklist (`dynamic` / `exclude`)** — Adds `dynamic` routing mode, `GroupDTO.exclude`, `GroupDynamicConfigDTO`, `GroupDynamicLanesDTO` (live Frontier / Workhorse / Fast leader card in `GroupDetailView`), `GroupsResponseDTO.suggestedClassifier`, `GatewayRouteDTO.dynamic`, and `GET /api/gateway/session-trace`.
+- **Per-Key/Account Sliding Window Limits (`windowRequests` / `windowMinutes`)** — Adds sliding-window request caps (up to 7 days) to `ProviderDTO`, `ProviderSaveRequest`, and `ProviderDetailView`, plus `windowFull`, `windowMinutes`, and `windowFree` on `GatewayWeighedDTO`.
+- **Library Skill Repos, MCP Tool Pinning & Instruction Take** — Adds `GET /api/library/market/skill-repos` (`LibrarySkillRepoDTO`), `LibraryServerDTO.shownTools` with `POST /api/library/servers/tools-shown`, and `takeInstructions` (`POST /api/library/instructions/save` with `Take`).
+- **Plugins, Cloud Sync & Warm-Up Resilience** — Adds `PluginEntryDTO.searches`, optional `all` flag on `POST /api/plugins/remove`, `POST /api/davsync/forget-picks` helper, and boolean/string resilient decoding for `SettingsDTO.codexWarmup` and `claudeWarmup`.
+
 ## v0.7.4 Highlights
 
 Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7941` → `v0.1.8044`** (from `v0.1.7940`, 100 official releases `v0.1.7941`–`v0.1.8041` + 3 tags `v0.1.8042`–`v0.1.8044`, 155 commits):

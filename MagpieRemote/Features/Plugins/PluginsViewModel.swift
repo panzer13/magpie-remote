@@ -318,14 +318,18 @@ final class PluginsViewModel {
         }
     }
 
-    func remove(client: MagpieAPIClient, spec: String) async {
+    func remove(client: MagpieAPIClient, spec: String, all: Bool = false) async {
         isOperating = true
         errorMessage = nil
         defer { isOperating = false }
         do {
-            struct RemoveBody: Encodable { var Spec: String }
+            struct RemoveBody: Encodable {
+                var Spec: String
+                var All: Bool?
+            }
+            let body = RemoveBody(Spec: spec, All: all ? true : nil)
             let state: PluginsResponseDTO = try await client.send(
-                .post("/api/plugins/remove", body: RemoveBody(Spec: spec)),
+                .post("/api/plugins/remove", body: body),
                 as: PluginsResponseDTO.self,
                 timeout: 300
             )

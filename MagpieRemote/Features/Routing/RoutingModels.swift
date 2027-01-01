@@ -151,6 +151,62 @@ struct GatewayPromptItemDTO: Codable, Sendable, Hashable {
     var tokens: Int?
 }
 
+/// 动态路由单个候选模型打分明细（`gateway.DynamicCandidate`）。
+struct GatewayDynamicCandidateDTO: Codable, Sendable, Hashable, Identifiable {
+    var model: String
+    var tier: String?
+    var total: Double?
+    var quality: Double?
+    var speed: Double?
+    var cost: Double?
+    var health: Double?
+    var cache: Double?
+    var learned: Double?
+
+    var id: String { model }
+}
+
+/// 动态路由单次决策摘要（`gateway.DynamicDecision`）。
+struct GatewayDynamicDecisionDTO: Codable, Sendable, Hashable {
+    var goal: String?
+    var floor: String?
+    var phase: String?
+    var task: String?
+    var difficulty: Double?
+    var targetTier: String?
+    var pickedTier: String?
+    var pickedModel: String?
+    var pickedEffort: String?
+    var escalated: Bool?
+    var escalateWhy: String?
+    var cacheKept: Bool?
+    var cacheTokens: Int?
+    var probe: Bool?
+    var classifierBy: String?
+    var classifierVia: String?
+    var classifierMs: Int?
+    var classifierCached: Bool?
+    var classifierFallback: Bool?
+    var classifierError: String?
+    var top: [GatewayDynamicCandidateDTO]?
+}
+
+/// `GET /api/gateway/session-trace` 响应体。
+struct GatewaySessionTraceResponseDTO: Decodable, Sendable {
+    var routes: [GatewayRouteDTO]
+    var cut: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case routes, cut
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.routes = (try? c.decode([GatewayRouteDTO].self, forKey: .routes)) ?? []
+        self.cut = try? c.decodeIfPresent(Bool.self, forKey: .cut)
+    }
+}
+
 /// 单次路由决策的完整实体（原版 routeJSON / gateway.Route）
 struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
     var id: Int64
@@ -186,6 +242,8 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
     var prompt: GatewayPromptDTO?
     /// `Effort` 为 `"disabled"` 但实际在 Responses 协议下请求了 Codex 的 Persistent 模式。
     var persistent: Bool?
+    /// 动态路由本次请求的完整决策信息（`gateway.DynamicDecision`，`v0.1.8066`）。
+    var dynamic: GatewayDynamicDecisionDTO?
 
     /// 解码时解析一次的时间，供排序、分组与渲染复用，避免反复创建 ISO8601 formatter。
     private(set) var parsedDate: Date?
@@ -197,7 +255,7 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
         case session
         case sessionTitle
         case parentSession = "parent_session"
-        case moved, served, firstReasoning, reasoningHidden, archive, tries, usage, prompt, persistent
+        case moved, served, firstReasoning, reasoningHidden, archive, tries, usage, prompt, persistent, dynamic
     }
 
     init(from decoder: Decoder) throws {
@@ -235,6 +293,7 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
         self.usage = try? c.decodeIfPresent([GatewayUsageItemDTO].self, forKey: .usage)
         self.prompt = try? c.decodeIfPresent(GatewayPromptDTO.self, forKey: .prompt)
         self.persistent = try? c.decodeIfPresent(Bool.self, forKey: .persistent)
+        self.dynamic = try? c.decodeIfPresent(GatewayDynamicDecisionDTO.self, forKey: .dynamic)
     }
 
     /// 实际发往上游厂商的模型 ID（当与 `model` 不同时展示，upstream `Try.Wire`）。
@@ -375,13 +434,17 @@ struct GatewayWeighedDTO: Codable, Sendable, Identifiable, Hashable {
     /// 并发会话已满跳过提示与预计空闲时间。
     var sessionsFull: Int?
     var sessionsFree: String?
+    /// 滚动时间窗口请求上限已满跳过提示与预计空闲时间（`v0.1.8172`）。
+    var windowFull: Int?
+    var windowMinutes: Int?
+    var windowFree: String?
 
     enum CodingKeys: String, CodingKey {
         case id, provider, name, icon, who, kind, model, fixed, fast, ultra, fallback
         case rest, balance, routing, why, used, known, reserve, aside, agent
         case plan, amount, limit, unit, due, renews, soon, lapse, rank, shared
         case context, lateTtft, lateTps, credits, creditsLast, price
-        case sessionsFull, sessionsFree
+        case sessionsFull, sessionsFree, windowFull, windowMinutes, windowFree
     }
 
     init(from decoder: Decoder) throws {
@@ -424,6 +487,9 @@ struct GatewayWeighedDTO: Codable, Sendable, Identifiable, Hashable {
         self.price = try? c.decodeIfPresent(GatewaySeatPriceDTO.self, forKey: .price)
         self.sessionsFull = try? c.decodeIfPresent(Int.self, forKey: .sessionsFull)
         self.sessionsFree = try? c.decodeIfPresent(String.self, forKey: .sessionsFree)
+        self.windowFull = try? c.decodeIfPresent(Int.self, forKey: .windowFull)
+        self.windowMinutes = try? c.decodeIfPresent(Int.self, forKey: .windowMinutes)
+        self.windowFree = try? c.decodeIfPresent(String.self, forKey: .windowFree)
     }
 
     var usedPercent: Int? {
@@ -975,6 +1041,21 @@ final class RoutingViewModel {
             as: Res.self
         )
         return res?.titles ?? [:]
+    }
+
+    /// `GET /api/gateway/session-trace` 拉取单个会话的完整模型切换轨迹（`v0.1.8159`）。
+    func fetchSessionTrace(
+        client: MagpieAPIClient,
+        session: String? = nil,
+        conv: String? = nil,
+        agent: String? = nil
+    ) async -> GatewaySessionTraceResponseDTO? {
+        var query: [URLQueryItem] = []
+        if let session, !session.isEmpty { query.append(URLQueryItem(name: "session", value: session)) }
+        if let conv, !conv.isEmpty { query.append(URLQueryItem(name: "conv", value: conv)) }
+        if let agent, !agent.isEmpty { query.append(URLQueryItem(name: "agent", value: agent)) }
+        guard !query.isEmpty else { return nil }
+        return try? await client.send(.get("/api/gateway/session-trace", query: query), as: GatewaySessionTraceResponseDTO.self)
     }
 
     // MARK: - 计算指标

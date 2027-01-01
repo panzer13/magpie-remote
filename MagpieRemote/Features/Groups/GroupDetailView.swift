@@ -60,6 +60,9 @@ struct GroupDetailView: View {
                     if group.routing == "manual" {
                         pickCard(group)
                     }
+                    if group.routing == "dynamic", let lanes = group.dynamicLanes {
+                        dynamicLanesCard(lanes)
+                    }
                     membersSection(group)
                     if let holds = group.holds, !holds.isEmpty {
                         holdsSection(holds)
@@ -444,6 +447,56 @@ struct GroupDetailView: View {
 
                     if member != (group.members ?? []).last {
                         Divider().background(MagpieTheme.borderSubtle).padding(.leading, 40)
+                    }
+                }
+            }
+            .magpieCard(padding: 0)
+        }
+    }
+
+    // MARK: - 动态路由档位（Dynamic 组）
+    private func dynamicLanesCard(_ lanes: GroupDynamicLanesDTO) -> some View {
+        let entries: [(String, GroupDynamicLaneLeaderDTO?)] = [
+            (String(localized: "前沿档位"), lanes.frontier),
+            (String(localized: "主力档位"), lanes.workhorse),
+            (String(localized: "快速档位"), lanes.fast)
+        ]
+        return VStack(alignment: .leading, spacing: 8) {
+            MagpieSectionLabel(
+                title: String(localized: "动态路由档位"),
+                detail: lanes.goal.map { $0.capitalized }
+            )
+
+            VStack(spacing: 0) {
+                ForEach(Array(entries.enumerated()), id: \.offset) { index, item in
+                    HStack(spacing: 10) {
+                        Text(item.0)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(MagpieTheme.textSecondary)
+                            .frame(width: 64, alignment: .leading)
+                        if let leader = item.1 {
+                            Text(leader.name ?? leader.model)
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(MagpieTheme.textPrimary)
+                                .lineLimit(1)
+                            Spacer()
+                            if let count = leader.count {
+                                Text("\(count)")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(MagpieTheme.textMuted)
+                            }
+                        } else {
+                            Text("—")
+                                .font(.caption)
+                                .foregroundStyle(MagpieTheme.textMuted)
+                            Spacer()
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+
+                    if index < entries.count - 1 {
+                        Divider().background(MagpieTheme.borderSubtle).padding(.leading, 14)
                     }
                 }
             }

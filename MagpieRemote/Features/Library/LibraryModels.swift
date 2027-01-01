@@ -179,6 +179,8 @@ struct LibraryServerDTO: Codable, Sendable, Identifiable, Hashable {
     var headers: [String: String]?
     var agents: [String]?
     var disabledTools: [String]?
+    /// 固定直接暴露给模型（无需搜索）的 MCP 工具名列表（`library.Server.ShownTools`，`v0.1.8108`）。
+    var shownTools: [String]?
     var hidden: Bool?
     var off: Bool?
     var local: Bool?
@@ -341,6 +343,34 @@ struct LibraryMarketResponseDTO: Codable, Sendable {
         self.failed = try? c.decodeIfPresent(String.self, forKey: .failed)
         self.cause = try? c.decodeIfPresent(String.self, forKey: .cause)
         self.custom = try? c.decodeIfPresent(LibraryMarketCustomDTO.self, forKey: .custom)
+    }
+}
+
+/// `GET /api/library/market/skill-repos` 返回的 GitHub 技能仓库条目（`v0.1.8049`）。
+struct LibrarySkillRepoDTO: Codable, Sendable, Identifiable, Hashable {
+    var repo: String
+    var stars: Int
+    var about: String?
+    var icon: String?
+
+    var id: String { repo }
+}
+
+/// `GET /api/library/market/skill-repos` 响应体。
+struct LibrarySkillReposResponseDTO: Codable, Sendable {
+    var items: [LibrarySkillRepoDTO]
+    var error: String?
+    var failed: String?
+    var cause: String?
+
+    enum CodingKeys: String, CodingKey { case items, error, failed, cause }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.items = (try? c.decode([LibrarySkillRepoDTO].self, forKey: .items)) ?? []
+        self.error = try? c.decodeIfPresent(String.self, forKey: .error)
+        self.failed = try? c.decodeIfPresent(String.self, forKey: .failed)
+        self.cause = try? c.decodeIfPresent(String.self, forKey: .cause)
     }
 }
 
@@ -777,6 +807,21 @@ final class LibraryViewModel {
         await perform(client: client, path: "/api/library/servers/agents", body: ["name": name, "agents": agents])
     }
 
+    /// 固定展示给模型的 MCP 工具（无需搜索，`POST /api/library/servers/tools-shown`，`v0.1.8108`）。
+    func setServerShownTools(client: MagpieAPIClient, name: String, names: [String]) async -> Bool {
+        await perform(client: client, path: "/api/library/servers/tools-shown", body: ["name": name, "names": names])
+    }
+
+    /// 搜索 GitHub 技能仓库（`GET /api/library/market/skill-repos?q=...`，`v0.1.8049`）。
+    func searchSkillRepos(client: MagpieAPIClient, query: String) async -> LibrarySkillReposResponseDTO? {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else { return nil }
+        return try? await client.send(
+            .get("/api/library/market/skill-repos", query: [URLQueryItem(name: "q", value: trimmed)]),
+            as: LibrarySkillReposResponseDTO.self
+        )
+    }
+
     /// 单条 MCP 服务器走 MCP Router 或保持 Agent 直连（`POST /api/library/servers/router`）。
     func setServerRouter(client: MagpieAPIClient, name: String, on: Bool) async {
         await perform(client: client, path: "/api/library/servers/router", body: ["name": name, "on": on])
@@ -1176,6 +1221,16 @@ final class LibraryViewModel {
             client: client,
             path: "/api/library/instructions/save",
             body: ["Shared": shared, "Agents": agents]
+        )
+    }
+
+    /// 将指定 Agent 的本地指令吸收入共享指令库（`POST /api/library/instructions/save` `take`，`v0.1.8163`）。
+    func takeInstructions(client: MagpieAPIClient, agents: [String]) async -> Bool {
+        guard !agents.isEmpty else { return false }
+        return await perform(
+            client: client,
+            path: "/api/library/instructions/save",
+            body: ["Take": agents]
         )
     }
 

@@ -76,6 +76,8 @@ struct ProviderDetailView: View {
     @State private var passCodesDraft = ""
     @State private var showingServedCheck = false
     @State private var maxRPMDraft = 0
+    @State private var windowRequestsDraft = 0
+    @State private var windowMinutesDraft = 0
     @State private var selectedModels: Set<String> = []
     @State private var isKeyVisible = false
     @State private var primed = false
@@ -2829,6 +2831,30 @@ struct ProviderDetailView: View {
                     range: 0...10000,
                     step: 10
                 )
+
+                rowDivider
+
+                stepperRow(
+                    String(localized: "窗口请求上限"),
+                    subtitle: String(localized: "单个密钥或账号在滚动窗口内上限，0 为不限"),
+                    icon: "timer",
+                    tint: MagpieTheme.cyan,
+                    value: $windowRequestsDraft,
+                    range: 0...10000,
+                    step: 10
+                )
+
+                rowDivider
+
+                stepperRow(
+                    String(localized: "窗口时长（分钟）"),
+                    subtitle: String(localized: "与请求上限配合使用，最长 7 天（10080 分钟）"),
+                    icon: "clock.arrow.circlepath",
+                    tint: MagpieTheme.cyan,
+                    value: $windowMinutesDraft,
+                    range: 0...10080,
+                    step: 60
+                )
             }
         }
     }
@@ -3395,6 +3421,8 @@ struct ProviderDetailView: View {
         retryCodesDraft = p.retryCodes ?? ""
         passCodesDraft = p.passCodes ?? ""
         maxRPMDraft = p.maxRPM ?? 0
+        windowRequestsDraft = p.windowRequests ?? 0
+        windowMinutesDraft = p.windowMinutes ?? 0
 
         unlistedDraft = p.unlisted ?? false
         hideGroupedDraft = p.hideGrouped ?? false
@@ -3616,6 +3644,8 @@ struct ProviderDetailView: View {
             noQueue: noQueueDraft,
             imageSide: imageSideDraft,
             maxRPM: maxRPMDraft,
+            windowRequests: windowRequestsDraft,
+            windowMinutes: windowMinutesDraft,
             priceRate: priceRateDraft > 0 ? priceRateDraft : 0,
             topUpRate: topUpRateDraft > 0 ? topUpRateDraft : nil,
             connectAgents: provider.connectAgents != nil ? connectAgentsDraft : nil,

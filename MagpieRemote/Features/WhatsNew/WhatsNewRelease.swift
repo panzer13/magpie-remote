@@ -122,6 +122,44 @@ enum WhatsNewCatalog {
     static func allReleases() -> [WhatsNewRelease] {
         [
             WhatsNewRelease(
+                version: "0.7.5",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.5")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.7.5-dynamic-routing",
+                        symbolName: "sparkles",
+                        accentColor: .purple,
+                        title: String(localized: "动态路由与模型黑名单"),
+                        summary: String(localized: "同步上游 yetone/magpie v0.1.8045–v0.1.8185（141 个正式 Release，共 303 个提交）：支持 dynamic 路由模式、exclude 模型黑名单、dynamicLanes 三档实时领跑视图，以及会话级 model trace（GET /api/gateway/session-trace）。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.5-window-rate-limit",
+                        symbolName: "timer",
+                        accentColor: .teal,
+                        title: String(localized: "滚动窗口请求限额"),
+                        summary: String(localized: "Provider 详情与保存接口新增 windowRequests / windowMinutes 滚动时间窗口限流（最长 7 天），路由候选明细同步兼容 windowFull、windowMinutes 与 windowFree。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.5-library-skills-mcp",
+                        symbolName: "books.vertical.fill",
+                        accentColor: .blue,
+                        title: String(localized: "技能仓库搜索与 MCP 工具固定"),
+                        summary: String(localized: "资料库接入 GitHub 技能仓库搜索（GET /api/library/market/skill-repos）、MCP 工具固定直曝（shownTools / POST /api/library/servers/tools-shown）以及共享指令吸收（take）。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.5-plugins-sync-warmup",
+                        symbolName: "slider.horizontal.3",
+                        accentColor: .indigo,
+                        title: String(localized: "插件卸载、云端清理与预热兼容"),
+                        summary: String(localized: "插件列表兼容 searches 纯搜索插件标识，卸载支持可选清空配置（all: true）；云端同步新增 forget-picks；SettingsDTO 预热开关兼容布尔值与字符串。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
                 version: "0.7.4",
                 releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.4")!,
                 features: [

@@ -1403,6 +1403,7 @@ private struct GroupCard: View {
         case "usage": return MagpieTheme.amber
         case "pace": return Color(hex: "ec4899")
         case "fast": return MagpieTheme.cyan
+        case "dynamic": return MagpieTheme.purple
         case "manual": return MagpieTheme.textSecondary
         default: return MagpieTheme.textSecondary
         }
