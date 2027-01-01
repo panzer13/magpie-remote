@@ -8,7 +8,8 @@ struct ConnectionEditView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppModel.self) private var app
     @State private var viewModel: ConnectionEditViewModel
-    @State private var importing: ConnectionEditViewModel.CertificateKind?
+    @State private var isShowingImporter = false
+    @State private var pendingImportKind: ConnectionEditViewModel.CertificateKind?
 
     init(editing: Connection? = nil) {
         _viewModel = State(initialValue: ConnectionEditViewModel(editing: editing))
@@ -35,26 +36,13 @@ struct ConnectionEditView: View {
             .navigationTitle(viewModel.isEditing ? String(localized: "编辑连接") : String(localized: "添加连接"))
             .navigationBarTitleDisplayMode(.inline)
             .fileImporter(
-                isPresented: Binding(
-                    get: { importing != nil },
-                    set: { if !$0 { importing = nil } }
-                ),
+                isPresented: $isShowingImporter,
                 allowedContentTypes: [.plainText, .data]
             ) { result in
-                defer { importing = nil }
-                guard let kind = importing else { return }
-                switch result {
-                case .success(let url):
-                    let secured = url.startAccessingSecurityScopedResource()
-                    defer { if secured { url.stopAccessingSecurityScopedResource() } }
-                    if let data = try? Data(contentsOf: url) {
-                        viewModel.importCertificate(kind: kind, data: data)
-                    } else {
-                        viewModel.certificateError = String(localized: "无法读取证书文件。")
-                    }
-                case .failure:
-                    break
-                }
+                let kind = pendingImportKind
+                pendingImportKind = nil
+                guard let kind else { return }
+                handleCertificateImport(kind: kind, result: result)
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -192,10 +180,32 @@ struct ConnectionEditView: View {
                 .foregroundStyle(.primary)
             Spacer()
             Button(isSet ? String(localized: "重新导入") : String(localized: "导入")) {
-                importing = kind
+                pendingImportKind = kind
+                isShowingImporter = true
             }
             .buttonStyle(.borderless)
             .tint(MagpieTheme.accent)
+        }
+    }
+
+    private func handleCertificateImport(
+        kind: ConnectionEditViewModel.CertificateKind,
+        result: Result<URL, Error>
+    ) {
+        switch result {
+        case .success(let url):
+            let secured = url.startAccessingSecurityScopedResource()
+            defer { if secured { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try Data(contentsOf: url)
+                viewModel.importCertificate(kind: kind, data: data)
+            } catch {
+                viewModel.certificateError = String(localized: "无法读取证书文件。")
+            }
+        case .failure(let error):
+            if (error as? CocoaError)?.code != .userCancelled {
+                viewModel.certificateError = error.localizedDescription
+            }
         }
     }
 
